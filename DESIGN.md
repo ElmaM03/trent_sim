@@ -10,7 +10,7 @@ Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student 
 - **Something only Trent has:** **OPEN** (optional)
 - **Phones:** yes, touch controls and lighter graphics from the start
 - **Host:** Netlify, as a static site (Elma's suggestion)
-- **Name:** **OPEN.** It should have its own name and be clearly unofficial.
+- **Name:** Trent Sim (chosen by Elma). It is set in `index.html` and `src/title.js`, marked NAME. The title screen says it is unofficial and fan-made; keep that line, because the name includes "Trent".
 
 ## Area (confirmed by Elma)
 - Walkable box: south 44.3493, west -78.3052, north 44.3638, east -78.2800 (about 2.0 x 1.6 km)
@@ -165,3 +165,10 @@ Power House: `src/landmarks/powerhouse.js` works in metres across (u, upstream) 
 Rotary Greenway Trail bridge: its deck was about 0.8 m too high (the 1 m surface caught the railings) and its west end stopped short of the bank. Now set from the raw scan, bank to bank, walked both ways.
 
 Forensics Crime Scene Facility: `src/landmarks/forensics.js`. Walk tests: front door, parking, garage and a loop round the building both ways, 11 running stops, 7 mapped paths both ways. 5 to 10 ms on the laptop, 2 to 4 ms at phone size. The training court is fenced on every side, so it is seen from above only.
+
+## Title, map and place names
+- One typeface (Vollkorn, from Google Fonts), one paper colour, one ink, one rust button colour. Colours are at the top of the styles in `index.html`; the map's own colours are at the top of `src/map.js`.
+- `src/title.js`: title screen over a slow flyover of six places (`STOPS`). It holds still for people who ask their device for less motion.
+- `src/map.js`: the campus painted once, then used for the turning minimap (you in the middle, facing up) and the full map (M, or tap the minimap; drag, scroll or pinch; Esc closes). Walking pauses while it is open.
+- `src/places.js`: the 28 place names and which bank they are on. A banner greets you at each place, not again for 90 seconds; the label under the minimap always says where you are. Blackburn Hall and the Athletics Centre are on the West Bank (checked against the river).
+- `?play` on the address skips the title while testing. Font and three.js still load from the web: bundle both before launch.

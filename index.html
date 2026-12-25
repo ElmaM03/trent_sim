@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Symons Campus (working title)</title>
+<title>Trent Sim</title> <!-- NAME -->
+<meta name="description" content="An unofficial 3D walk around Trent University's Symons Campus in autumn.">
+<meta name="theme-color" content="#f3e8cf">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vollkorn:wght@500;600;700&display=swap">
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
@@ -11,34 +15,87 @@
 } }
 </script>
 <style>
-  /* Placeholder page: plain on purpose until the look is chosen (DESIGN.md). */
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe8f0; font: 14px/1.4 system-ui, sans-serif; color: #222; overscroll-behavior: none; }
+  /* One paper colour, one ink, one typeface. Hierarchy comes from size and opacity only. */
+  :root { --paper: #f3e8cf; --ink: #33291d; --rust: #a9492c; --t: env(safe-area-inset-top); --r: env(safe-area-inset-right); --b: env(safe-area-inset-bottom); --l: env(safe-area-inset-left); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); font: 500 16px/1.4 Vollkorn, 'Iowan Old Style', Georgia, serif; color: var(--ink); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #dfe8f0; transition: opacity .6s; z-index: 2; }
-  #loading.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
-  #loading .track { width: 240px; height: 3px; background: rgb(0 0 0 / .12); overflow: hidden; }
-  #bar { height: 100%; background: #333; transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
-  #status { min-height: 1.4em; text-align: center; max-width: 320px; }
-  .hud { position: fixed; padding: 6px 10px; background: rgb(255 255 255 / .7); border-radius: 4px; pointer-events: none; }
-  #place { top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 16px; text-align: center; }
-  #place:empty { display: none; }
-  #hint { left: 12px; bottom: 40px; }
-  #credit { right: 0; bottom: 0; font-size: 11px; border-radius: 4px 0 0 0; max-width: 100vw; box-sizing: border-box; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  #title { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: calc(28px + var(--t)) calc(24px + var(--r)) calc(56px + var(--b)) calc(clamp(24px, 6vw, 96px) + var(--l)); transition: opacity .7s, visibility 0s .7s; }
+  #title::before, #title::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--paper); transition: opacity 1.4s; }
+  #title::after { background: linear-gradient(78deg, rgb(243 232 207 / .97) 18%, rgb(243 232 207 / .8) 36%, rgb(243 232 207 / 0) 62%); }
+  #title.ready::before { opacity: 0; }
+  #title.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  #title h1 { margin: 0; max-width: 8em; font-size: clamp(46px, 8.2vw, 116px); font-weight: 700; line-height: .95; letter-spacing: -.02em; text-wrap: balance; }
+  #title p { margin: 18px 0 0; max-width: 25em; font-size: clamp(17px, 1.5vw, 21px); }
+  #title .foot { min-height: 118px; margin-top: 28px; }
+  .track { width: min(280px, 70vw); height: 6px; border-radius: 3px; background: rgb(51 41 29 / .16); overflow: hidden; }
+  #bar { height: 100%; background: var(--rust); transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
+  #status { margin-top: 10px; max-width: 22em; }
+  #start { display: none; padding: 13px 28px 12px; border-radius: 8px; background: var(--rust); color: #fff8e8; font-size: 20px; font-weight: 600; transition: background .15s; }
+  #start:hover { background: #8f3b22; } #start:active { background: #7c321c; }
+  .ready #start { display: block; } .ready .load { display: none; }
+  .keys { display: none; margin-top: 16px; font-size: 16px; opacity: .85; } .ready .keys { display: block; }
+  .error .track { display: none; }
+  #veil { position: fixed; inset: 0; z-index: 2; background: var(--paper); opacity: 0; pointer-events: none; }
+
+  .game { transition: opacity .5s; } body:not(.playing) .game { opacity: 0; visibility: hidden; }
+  #mini { position: fixed; top: calc(16px + var(--t)); right: calc(16px + var(--r)); width: 172px; height: 172px; padding: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 5px var(--paper), 0 0 0 6.5px rgb(51 41 29 / .55); }
+  #mini canvas { border-radius: 50%; }
+  #where { position: fixed; top: calc(200px + var(--t)); right: calc(16px + var(--r)); width: 172px; text-align: center; font-weight: 600; line-height: 1.15; text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper), 0 0 10px var(--paper); pointer-events: none; }
+  #banner { position: fixed; left: 50%; top: 17vh; transform: translate(-50%, 8px); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 34px 11px; border-radius: 8px; background: var(--paper); text-align: center; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; }
+  #banner.on { opacity: 1; transform: translate(-50%, 0); }
+  #banner b { display: block; font-size: clamp(25px, 3vw, 38px); font-weight: 700; line-height: 1.1; letter-spacing: -.01em; text-wrap: balance; } #banner span { opacity: .8; }
+  #hint { position: fixed; left: 50%; bottom: calc(44px + var(--b)); transform: translateX(-50%); padding: 7px 16px 6px; border-radius: 8px; background: var(--paper); white-space: nowrap; pointer-events: none; }
+  .playing #hint.gone { opacity: 0; }
+  #credit { position: fixed; z-index: 6; right: 0; bottom: 0; padding: 3px 8px 2px calc(8px + var(--l)); border-radius: 6px 0 0 0; background: rgb(243 232 207 / .85); font-size: 12px; line-height: 1.3; max-width: 100vw; box-sizing: border-box; pointer-events: none; }
+
+  #map { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(51 41 29 / .45); }
+  #map .sheet { position: relative; width: min(1100px, calc(100vw - 48px)); height: calc(100vh - 48px); height: calc(100dvh - 48px); border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 7px var(--paper); }
+  #map canvas { cursor: grab; } #map canvas:active { cursor: grabbing; }
+  #map button { position: absolute; right: calc(10px + var(--r)); min-width: 48px; height: 48px; padding: 0 14px; border-radius: 8px; background: var(--paper); font-weight: 600; font-size: 18px; box-shadow: inset 0 0 0 1.5px rgb(51 41 29 / .35); } #map button:hover { background: #fff8e8; }
+  #map .close { top: calc(10px + var(--t)); } #map .in { bottom: calc(66px + var(--b)); font-size: 24px; } #map .out { bottom: calc(10px + var(--b)); font-size: 24px; }
+
   #jump, #stick { display: none; position: fixed; border-radius: 50%; }
-  #jump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 0; background: rgb(255 255 255 / .75); color: #222; font: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgb(255 255 255 / .3); pointer-events: none; }
-  #stick i { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: rgb(255 255 255 / .8); }
-  .touch #jump { display: block; } .touch #hint { display: none; }
-  .touch #credit { font-size: 10px; right: auto; left: 0; }
+  #jump { right: calc(24px + var(--r)); bottom: calc(56px + var(--b)); width: 80px; height: 80px; background: rgb(243 232 207 / .88); font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgb(243 232 207 / .4); pointer-events: none; }
+  #stick i { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: rgb(243 232 207 / .9); }
+  .touch #jump { display: block; } .touch .desk { display: none; } body:not(.touch) .hand { display: none; }
+  .touch #map .in { bottom: calc(100px + var(--b)); } .touch #map .out { bottom: calc(44px + var(--b)); }
+  .touch #credit { font-size: 10px; right: auto; left: 0; border-radius: 0 6px 0 0; }
+  @media (max-width: 700px), (max-height: 500px) {
+    #mini, #where { width: 112px; } #mini { height: 112px; top: calc(12px + var(--t)); right: calc(12px + var(--r)); } #where { top: calc(134px + var(--t)); right: calc(12px + var(--r)); font-size: 14px; }
+    #map .sheet { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+    #hint { white-space: normal; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; text-align: center; } .touch #hint { bottom: calc(160px + var(--b)); }
+  }
+  @media (max-aspect-ratio: 1) { #title::after { background: linear-gradient(0deg, rgb(243 232 207 / .97) 34%, rgb(243 232 207 / .82) 48%, rgb(243 232 207 / 0) 68%); } #banner { top: calc(190px + var(--t)); } }
+  @media (max-height: 500px) { #title { padding-bottom: calc(26px + var(--b)); } #title h1 { font-size: 44px; } #title p { margin-top: 8px; font-size: 16px; } #title .foot { min-height: 90px; margin-top: 14px; } .keys { margin-top: 10px; } #banner { top: 16px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
-<div id="place" class="hud"></div>
-<div id="hint" class="hud">Click to look around · WASD to walk · Shift to run · Space to jump</div>
-<div id="credit" class="hud">© OpenStreetMap contributors</div>
-<div id="stick"><i></i></div><button id="jump">Jump</button>
-<div id="loading"><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
+<div id="veil"></div>
+<div class="game">
+  <button id="mini" aria-label="Open the campus map"><canvas></canvas></button>
+  <div id="where"></div>
+  <div id="banner" role="status"><b></b><span></span></div>
+  <div id="hint"><span class="desk">Click to look around · WASD to walk · Shift to run · Space to jump · M for the map</span><span class="hand">Left thumb walks, push further to run. Right thumb looks around.</span></div>
+  <div id="stick"><i></i></div><button id="jump">Jump</button>
+</div>
+<main id="title">
+  <h1>Trent Sim</h1> <!-- NAME -->
+  <p>Walk Trent University's Symons Campus on a bright October day. An unofficial, fan&#8209;made campus.</p>
+  <div class="foot">
+    <div class="load"><div class="track"><div id="bar"></div></div><div id="status" role="status">Loading the campus</div></div>
+    <button id="start" disabled>Start walking</button>
+    <div class="keys"><span class="desk">WASD to walk, mouse to look, Shift to run, Space to jump</span><span class="hand">Left thumb to walk, right thumb to look around</span></div>
+  </div>
+</main>
+<div id="map" role="dialog" aria-label="Campus map" hidden><div class="sheet"><canvas></canvas><button class="close">Close</button><button class="in" aria-label="Zoom in">+</button><button class="out" aria-label="Zoom out">−</button></div></div>
+<div id="credit">© OpenStreetMap contributors</div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

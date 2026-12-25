@@ -26,7 +26,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, isWater, trunks, f
   const hero = createCharacter(), rig = hero.rig;
 
   // ---- input
-  addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); jump(); } });
+  addEventListener('keydown', e => { if (st.paused || e.metaKey || e.ctrlKey) return; keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); jump(); } });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   dom.addEventListener('click', e => { if (e.pointerType !== 'touch') dom.requestPointerLock?.()?.catch?.(() => {}); });
@@ -129,6 +129,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, isWater, trunks, f
 
   return {
     rig, pos, state: st, update,
+    pause(on) { st.paused = on; keys.clear(); if (on) { stick.id = eye.id = null; stick.x = stick.y = 0; ring.style.display = 'none'; } }, // title screen or map open
     go(x, z) { pos.set(x, surface(x, z, Infinity), z); st.vy = 0; },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };

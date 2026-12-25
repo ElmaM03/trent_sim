@@ -11,12 +11,14 @@ import { buildGrass } from './grass.js';
 import { createShadow } from './shadow.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, BRIDGES, buildLandmarks } from './landmarks/index.js';
-import { toPts, inside, area } from './geom.js';
+import { findPlaces, placeAt, areaAt } from './places.js';
+import { createMap } from './map.js';
+import { createTitle } from './title.js';
 
 const $ = id => document.getElementById(id);
 const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = text; };
 const tick = () => new Promise(r => setTimeout(r, 0));
-const fail = msg => { $('status').textContent = msg; $('loading').classList.add('error'); throw new Error(msg); };
+const fail = msg => { $('status').textContent = msg; $('title').classList.remove('ready', 'done'); $('title').inert = false; $('title').classList.add('error'); throw new Error(msg); };
 const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 900;
 let got = 0;
 const get = async (f, as) => { const r = await fetch(`data/${f}`).catch(() => null); if (!r?.ok) fail(`Could not load the campus (${f}). Check your connection and reload.`); const v = await r[as](); bar(.02 + .1 * ++got); return v; };
@@ -45,30 +47,35 @@ async function main() {
   const home = data.decks.find(d => d.name === 'Faryon Bridge')?.p; // start on the bridge between the two banks
   player.go(home ? home[66] : 0, home ? home[68] : 0); player.look(2.05, -.12); player.state.yaw = 2.05; // on the east half, looking along the bridge to the West Bank and Bata Library
 
-  const named = data.areas.filter(a => a.name).map(a => ({ name: a.name, rings: a.rings.map(toPts) })).map(a => ({ ...a, size: Math.abs(area(a.rings[0])) })).sort((a, b) => a.size - b.size);
-  const labels = buildings.records.filter(b => b.name); let placeAt = 0;
-  const place = t => { // the named building within 8 m, else the smallest named area
-    if (t - placeAt < 250) return; placeAt = t; const { x, z } = player.pos; let best = null, bd = 64;
-    for (const b of labels) { const [a, c, d, e] = b.box, dx = Math.max(a - x, 0, x - d), dz = Math.max(c - z, 0, z - e), s = dx * dx + dz * dz; if (s < bd) { bd = s; best = b; } }
-    const s = best?.name || named.find(a => inside(a.rings, x, z))?.name || ''; if ($('place').textContent !== s) $('place').textContent = s;
+  // ---- names: the label under the minimap always says where you are; the banner greets you once at each new place
+  const places = findPlaces(data), seen = new Map(); let nameAt = 0, bannerOff = 0;
+  const name = t => {
+    if (bannerOff && t > bannerOff) { bannerOff = 0; $('banner').classList.remove('on'); }
+    if (t - nameAt < 250) return; nameAt = t; const { x, z } = player.pos, p = placeAt(places, x, z), s = p?.name || areaAt(data, x, z);
+    if ($('where').textContent !== s) $('where').textContent = s;
+    if (p) { if (t - (seen.get(p) ?? -1e9) > 90000) { $('banner').firstElementChild.textContent = p.name; $('banner').lastElementChild.textContent = p.bank; $('banner').classList.add('on'); bannerOff = t + 3600; } seen.set(p, t); }
   };
+  const map = createMap({ data, field, trees: trees16, pave, places, player, small: touch, onToggle: on => { player.pause(on); if (on) document.exitPointerLock?.(); else canvas.focus({ preventScroll: true }); } });
+  const title = createTitle({ camera, places, heightAt, onStart: () => { document.body.classList.add('playing'); player.pause(false); canvas.focus({ preventScroll: true }); setTimeout(() => $('hint').classList.add('gone'), 14000); } });
+  player.pause(true); player.update(0);
+  addEventListener('keydown', e => { if (title.on || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyM') map.show(!map.open); else if (e.code === 'Escape' && map.open) map.show(false); });
   const resize = () => {
     const w = innerWidth || 1280, h = innerHeight || 800, cap = touch ? 1.6e6 : 3.7e6;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(cap / (w * h)))); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('loading').classList.remove('done'); $('status').textContent = 'The graphics stopped. Reload the page to continue.'; });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').inert = false; $('title').classList.remove('ready', 'done'); $('title').classList.add('error'); $('status').textContent = 'The graphics stopped. Reload the page to continue.'; });
 
   const frame = dt => {
-    player.update(dt);
+    if (title.on) title.update(dt); else player.update(dt);
     const fc = window.toolkit?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     sky.update(camera.position); const now = performance.now() / 1000 % 3600; terrain.update(now); grass.update(player.pos, now); trees.time.value = now;
-    shadow.update(renderer, scene, camera, hide, trees); trees.update(camera.position); place(performance.now());
+    shadow.update(renderer, scene, camera, hide, trees); trees.update(camera.position); if (!title.on) { name(performance.now()); map.draw(); }
     renderer.render(scene, camera);
   };
   const info = { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info }); console.info('built', info);
+  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places }); console.info('built', info);
   let last = performance.now(); renderer.setAnimationLoop(t => { frame(Math.min(.1, Math.max(0, t - last) / 1000)); last = t; });
-  clearTimeout(slow); bar(1, ''); $('loading').classList.add('done');
+  clearTimeout(slow); bar(1, ''); title.ready(); if (new URLSearchParams(location.search).has('play')) title.start(); // ?play skips the title while testing
 }
-main().catch(e => { console.error(e); if (!$('loading').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });
+main().catch(e => { console.error(e); if (!$('title').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });
