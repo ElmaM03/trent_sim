@@ -1,6 +1,7 @@
 // Mackenzie House, 2200 East Bank Drive: an older two-storey square house with a low hipped wing on each side. Outlines,
-// roof planes, eaves, the glass skylight on the peak and both chimneys are measured in the 2025 LiDAR points. No photo of
-// the walls could be found: brick, siding, windows, doors and porches are plausible guesses, kept plain on purpose.
+// roof planes, eaves, the glass skylight on the peak and both chimneys are measured in the 2025 LiDAR points. Brick,
+// the tan stucco addition, the grey rear wing and its high strip of windows follow Google Street View (2011, looked at
+// only); the south side, doors and porches are plausible guesses.
 import { Kit, picnic, BOARD, GLASS, PLAIN, PLANK } from './kit.js';
 
 const BRICK = '#b06a50', SIDING = '#e4dbc6', TRIM = '#f2ece0', ROOF = '#5d6064', GLAZE = '#46585e', DOOR = '#2f5d4a', FOOT = '#a59d90', IRON = '#33363a';
@@ -25,7 +26,7 @@ export function buildMackenzie({ building, material, heightAt }) {
   // walls: main house, east wing with its shallow end bay and the recessed corner by the door, north-west wing
   const main = [[-5.15, -4.9], [4.95, -4.9], [4.95, 5.1], [-5.15, 5.1]], east = [[4.95, -3.95], [16.95, -3.95], [16.95, -2.55], [17.95, -2.55], [17.95, 1.6], [16.95, 1.6], [16.95, 4.95], [6.7, 4.95], [6.7, 3.5], [4.95, 3.5]], west = [[-4.1, -10.9], [1.4, -10.9], [1.4, -4.9], [-4.1, -4.9]];
   const ring = r => r.map(p => W(...p)), side = (r, i) => [W(...r[i]), W(...r[(i + 1) % r.length])];
-  for (const [r, top, c] of [[main, 13.2, BRICK], [east, 9.95, SIDING], [west, 9.6, SIDING]]) r.forEach((_, i) => { const [a, b] = side(r, i); K.wall(a, b, F, top, c, BOARD); const L = Math.hypot(b[0] - a[0], b[1] - a[1]); K.wall(at(a, b, -.05), at(a, b, L + .05), F, 7.62, FOOT, PLAIN, .05); });
+  for (const [r, top, c] of [[main, 13.2, BRICK], [east, 9.95, '#b2b4ae'], [west, 9.6, '#cdb692']]) r.forEach((_, i) => { const [a, b] = side(r, i); K.wall(a, b, F, top, c, BOARD); const L = Math.hypot(b[0] - a[0], b[1] - a[1]); K.wall(at(a, b, -.05), at(a, b, L + .05), F, 7.62, FOOT, PLAIN, .05); });
 
   // main roof: a pyramid cut off by the square skylight
   const E = 13.35, A = [-5.6, -5.35], B = [5.4, 5.55], s0 = [-1, -.6], s1 = [.5, .9], Y = 15.7, corner = [[A[0], A[1]], [B[0], A[1]], [B[0], B[1]], [A[0], B[1]]], inner = [[s0[0], s0[1]], [s1[0], s0[1]], [s1[0], s1[1]], [s0[0], s1[1]]];
@@ -48,7 +49,7 @@ export function buildMackenzie({ building, material, heightAt }) {
   row(front, [1.8, 8.3], 8.2, 1.15, 1.75); row(front, [1.8, 5.05, 8.3], 11); row(left, [2, 5, 8], 8.2); row(left, [2, 5, 8], 11); row(back, [6.6, 8.4], 8.2, .9, 1.5); row(back, [2, 5.05, 8.1], 11); row(right, [2.2, 7.8], 11, .9, 1.4);
   door(...front, 4.35, 7.72); // steps, posts and a flat porch roof on the landing seen in the scan
   box(-.6, 5.1, 1.8, 6.4, F, 7.72, FOOT, '#c9c2b4'); box(-.3, 6.4, 1.5, 6.75, F, 7.52, FOOT, '#c9c2b4'); for (const u of [-.4, 1.6]) box(u - .08, 6.1, u + .08, 6.26, 7.7, 10.35, TRIM); box(-.75, 5.1, 1.95, 6.5, 10.3, 10.52, TRIM, ROOF);
-  const S = side(east, 6), N = side(east, 0); row(S, [1.6, 4, 6.4, 8.7], 8, 1.1, 1.45); row(N, [2, 4.6, 7.2, 9.8], 8, 1.1, 1.45); row(side(east, 3), [1.1, 3], 8, 1, 1.45); row(side(west, 0), [1.5, 4], 7.9, 1, 1.35); row(side(west, 3), [1.6, 4.2], 7.9, 1, 1.35); door(...side(west, 1), 3.2, 7.2);
+  const S = side(east, 6), N = side(east, 0); row(S, [1.6, 4, 6.4, 8.7], 8, 1.1, 1.45); K.glazing(at(...N, 1.4), at(...N, 10.6), 8.75, 9.5, { glass: GLAZE, frame: TRIM, bay: 1.15, push: .06 }); row(side(east, 3), [1.1, 3], 8, 1, 1.45); row(side(west, 0), [1.5, 4], 7.9, 1, 1.35); row(side(west, 3), [1.6, 4.2], 7.9, 1, 1.35); door(...side(west, 1), 3.2, 7.2);
   door(...side(east, 8), .88, 7.45); box(5.1, 3.5, 6.65, 5.5, F, 7.45, FOOT, '#c9c2b4'); box(6.45, 4.98, 6.6, 5.13, 7.4, 9.9, TRIM);
 
   // lamps along the path and picnic tables on the lawn (aerial view)

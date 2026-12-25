@@ -4,7 +4,7 @@
 import { Kit, RUBBLE, BOARD, GLASS, PLAIN } from './kit.js';
 import { blocks } from './blocks.js';
 
-const STONE = '#c8b792', PALE = '#d8ccb2', COPING = '#8d6f58', ROOF = '#8f8a80', GLAZE = '#4a5a60', FRAME = '#38332c', WOOD = '#7a5038', COPPER = '#7d978d', DOOR = '#4b3a2c';
+const STONE = '#b6b1a6', PALE = '#cbc7bd', COPING = '#8d6f58', ROOF = '#8f8a80', GLAZE = '#4a5a60', FRAME = '#38332c', WOOD = '#7a5038', COPPER = '#7d978d', DOOR = '#4b3a2c';
 const F = -.6, V = (p, y) => [p[0], y, p[1]];
 const px = (ox, oz, s) => ([x0, z0, x1, z1, h]) => [ox + x0 / s, oz + z0 / s, ox + x1 / s, oz + z1 / s, h]; // traced in map-image pixels
 
@@ -59,7 +59,7 @@ function raise(K, rects, ground, { doors = [] } = {}) {
       const m = L / 2, P = u => lerp(a, b, m + u, L); K.glazing(P(-1.4), P(1.4), ground + .2, ground + 2.7, { glass: DOOR, frame: FRAME, bay: 1.4, push: .05 }); for (const u of [-.55, .55]) slit(K, a, b, L, m + u, ground + 3.3, top - .7); continue;
     }
     if (top > 14.6) continue; // chimneys and lift tops stay solid
-    if (top < 5) { if (L > 4 && tall > 2.4) for (let u = 2; u < L - 1; u += 4.2) stack(K, a, b, L, u - .8, u + .8, lo, vis + 2.9, vis); continue; }
+    if (top < 5) { if (face !== 'W' && L > 4 && tall > 2.4) for (let u = 2; u < L - 1; u += 4.2) stack(K, a, b, L, u - .8, u + .8, lo, vis + 2.9, vis); continue; }
     if (tall < 3.6 || L < .55) continue;
     if (top > 13.5 || top === 12.2) { if (L > 5) { slit(K, a, b, L, L * .5, vis + .9, top - .9); if (L > 8.5) stack(K, a, b, L, L - 1.7, L - .3, lo, top, ground); } continue; } // plain tower faces
     if (L < 2.3 && L > .85 && (face === 'N' || face === 'S')) continue; // each step: one glazed face, one solid

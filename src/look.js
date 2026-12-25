@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const palette = {
   wall: '#d9cfbf', wallJitter: 0.035, roof: '#a9a59d', roofPitched: '#8d857b', trim: '#ebe3d3', base: '#b5aa98', glass: '#4f6470',
   ground: '#b9a55a', lawn: '#8fa948', wood: '#a8743a', pitch: '#86a844', litter: ['#d9822b', '#c8502a', '#e0ac38', '#9c6a35'],
-  water: '#2f6f86', path: '#cbbfa9', dirt: '#b08d5f', road: '#8b8a8c', brick: '#c07a58', concrete: '#d3cabb', steps: '#c9bfae',
+  water: '#2f6f86', path: '#bcb6a9', dirt: '#b08d5f', road: '#8b8a8c', brick: '#c07a58', concrete: '#d3cabb', steps: '#c9bfae',
   marsh: '#b58e48',
   crowns: ['#e08a2a', '#d4632a', '#e8b43a', '#c9472c', '#dd9d34', '#b9a13c', '#a8662f'], conifer: '#4d7347', trunk: '#75604d',
   skyTop: '#3f8fd6', skyMid: '#8cc4ea', horizon: '#d8e8ec', horizonSun: '#f6ecd2', sun: '#fff3cf',

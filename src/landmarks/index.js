@@ -28,10 +28,13 @@ import { buildRowing } from './rowing.js';
 import { buildArchaeology } from './archaeology.js';
 import { buildPowerHouse } from './powerhouse.js';
 import { buildForensics } from './forensics.js';
+import { buildBusStop } from './busstop.js';
+import { buildBlackburn, buildBrickHouse, buildRoadLines } from './blackburn.js';
+import { buildLamps } from './lamps.js';
 import { buildFaryon } from './faryon.js';
 
 export const LANDMARKS = {
-  w294800007: buildBata,
+  w294800007: buildBata, w77716615: buildBlackburn, w173343782: buildBrickHouse,
   w713036564: buildStudentCentre,
   w77716286: buildAthletics,
   w755551483: buildWenjack,
@@ -44,23 +47,23 @@ export const LANDMARKS = {
   w173715451: buildDNA, w755552770: buildHealth, l391_47: buildGreenhouse,
   w755551488: buildEnviro, 'l90_-27': buildGardenGlass,
   w755551487_2: buildChem, l111_2: buildNothing, l165_1: buildNothing, l144_34: buildNothing,
-  w755549709: buildAlumni, w472431544: buildMackenzie, w176975287: buildChildCare, l358_657: buildKawartha, w173343686: buildRowing, w173715572: buildArchaeology, w1301085427: buildForensics,
+  w755549709: buildAlumni, w472431544: buildMackenzie, w176975287: buildChildCare, l358_657: buildKawartha, w173343686: buildRowing, w173715572: buildArchaeology, w1301085427: buildForensics, l212_147: buildBusStop,
   w755549714_1: buildCourt, w755549714_2: buildCourt, w755549714_6: buildCourt,
 };
 // Landmarks with no building on the map
-const PLACES = { stadium: buildStadium, powerhouse: buildPowerHouse };
+const PLACES = { stadium: buildStadium, powerhouse: buildPowerHouse, roadlines: buildRoadLines, lamps: buildLamps };
 // Modelled bridges, by name, or by the rounded x,z of their first point when the map gives no name: decks.js keeps their walking surface but does not draw them.
 export const BRIDGES = { 'Faryon Bridge': buildFaryon, '-157,32': buildEatonBridge };
 export const bridgeKey = d => d.name || `${Math.round(d.p[0])},${Math.round(d.p[2])}`;
 
-export function buildLandmarks(buildings, heightAt, data) {
+export function buildLandmarks(buildings, heightAt, data, ground) {
   const records = [...buildings.records, ...data.decks.filter(d => BRIDGES[bridgeKey(d)]).map(d => ({ id: bridgeKey(d), deck: d })), ...Object.keys(PLACES).map(id => ({ id }))];
   const material = solidMaterial({ LANDMARK: 1 }), group = new THREE.Group(), built = [], clear = [];
   for (const rec of records) {
     const build = LANDMARKS[rec.id] || BRIDGES[rec.id] || PLACES[rec.id];
     if (!build) continue;
     try {
-      const obj = build({ THREE, building: rec, heightAt, palette, paint, mergeGeometries, material, data });
+      const obj = build({ THREE, building: rec, heightAt, palette, paint, mergeGeometries, material, data, ground });
       obj.name = `landmark:${rec.id}`;
       group.add(obj);
       for (const s of obj.userData.solids || []) { // walls outside the map footprint that should still stop the player

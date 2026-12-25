@@ -8,14 +8,14 @@ const WALL = '#cfc5b2', PALE = '#ddd5c5', COPING = '#eee9df', ROOF = '#8f8b83', 
 const V = (p, y) => [p[0], y, p[1]], along = (a, b, u) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) * u / L, a[1] + (b[1] - a[1]) * u / L]; }, len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 // a three-storey zigzag wing: narrow windows stacked at the steps, blank board-marked panels between
-function wing(K, ring, foot, floor, top, { skip = () => false, special = {} } = {}) {
+function wing(K, ring, foot, floor, top, { skip = () => false, special = {}, edge = COPING, blank = () => false } = {}) {
   const r = ringOut(ring); K.cap(r, top, ROOF);
   r.forEach((a, i) => {
     const b = r[(i + 1) % r.length], L = len(a, b); if (skip(a, b)) return;
-    K.wall(a, b, foot, top, WALL, BOARD); K.wall(a, b, top - .13, top + .04, COPING, PLAIN, .06);
+    K.wall(a, b, foot, top, WALL, BOARD); K.wall(a, b, top - .13, top + .04, edge, PLAIN, .06);
     for (const y of [floor + 2.55, floor + 5.15]) K.wall(a, b, y - .03, y + .03, DEEP, PLAIN, .02); // joints between the pours
     const mode = Object.entries(special).find(([k]) => { const [x, z] = k.split(',').map(Number); return Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) < .7; })?.[1];
-    if (mode === 'blank' || L < .95) return;
+    if (mode === 'blank' || L < .95 || blank(a, b)) return;
     if (mode === 'slit') { const m = L / 2; K.wall(along(a, b, m - .3), along(a, b, m + .3), floor + 2.4, top - .2, GLAZE, GLASS, .04); K.wall(along(a, b, m - .3), along(a, b, m + .3), floor + 5, floor + 5.12, FRAME, PLAIN, .06); return; }
     const w = Math.min(1.05, L - .25), spots = L < 2.5 ? [(L - w) / 2] : L < 4.6 ? [.3] : [.3, L - w - .3];
     for (const u of spots) for (let f = 0; f < 3; f++) {
@@ -50,7 +50,7 @@ export function buildEatonSouth({ building, material }) {
   const K = new Kit(), p = building.rings[0].map(q => [...q]), up = [0, 1, 0], foot = 1;
   // south wing: the east end stands on the entrance plaza and is a little taller
   const tower = [...p.slice(40, 42), ...p.slice(90, 117)], rest = [...p.slice(116), ...p.slice(0, 41)], seam = (a, b) => len(a, b) > 7 && Math.abs(a[0] - b[0]) < 1.5;
-  const west = wing(K, rest, 3.4, 4.7, 12.8, { skip: seam }), east = wing(K, tower, foot, 6.3, 14.1, { skip: seam, special: { '-169.75,33.1': 'slit', '-168.1,34.25': 'blank', '-168.85,37.3': 'blank', '-166.6,35.7': 'blank', '-166.4,34.75': 'blank' } });
+  const west = wing(K, rest, 3.4, 4.7, 12.8, { skip: seam, edge: '#4a6d94', blank: (a, b) => (a[0] + b[0]) / 2 < -262 && (a[1] + b[1]) / 2 > 59 }), east = wing(K, tower, foot, 6.3, 14.1, { skip: seam, special: { '-169.75,33.1': 'slit', '-168.1,34.25': 'blank', '-168.85,37.3': 'blank', '-166.6,35.7': 'blank', '-166.4,34.75': 'blank' } });
   K.wall(p[116], p[40], 12.8, 14.14, WALL, BOARD); K.prism([[-195, 39.9], [-190.3, 39.9], [-190.3, 41.2], [-195, 41.2]], foot, 16, WALL, PALE, BOARD); // lift shaft
 
   // commons
@@ -126,12 +126,12 @@ export function buildEatonBridge({ building, heightAt, material }) {
     for (let i = 0; i <= 14; i++) { const u = a + .3 + (b - a - .6) * i / 14; K.beam(P(u, -.05, .02), P(u, .22, .34), .12, .16, BRACKET); }
     for (const u of [.1, L - .1]) K.beam(at(u, o * (hw + .5), y(u) - .9), at(u, o * (hw + .5), y(u) + 1.05), .45, .6, WALL, BOARD);
   }
-  for (const u of [L * .36, L * .7]) { const g = heightAt(at(u, 0, 0)[0], at(u, 0, 0)[2]); if (g < y(u) - 2.4) K.beam(at(u, 0, g - .5), at(u, 0, y(u) - .8), 1.1, 2.6, WALL, BOARD); }
+  const piers = [{ rings: [ringOut([[-1, -hw - .4], [2.2, -hw - .4], [2.2, hw + .4], [-1, hw + .4]].map(([u, o]) => { const p = at(u, o, 0); return [p[0], p[2]]; }))], base: 2, top: y(0) - .9 }]; for (const u of [L * .1, L * .7]) { const g = heightAt(at(u, 0, 0)[0], at(u, 0, 0)[2]); if (g < y(u) - 2.4) { K.beam(at(u, 0, g - .5), at(u, 0, y(u) - .8), 1.1, 2.6, WALL, BOARD); piers.push({ rings: [ringOut([[-1.35, -1.35], [1.35, -1.35], [1.35, 1.35], [-1.35, 1.35]].map(([e, o]) => { const p = at(u + e * .5, o, 0); return [p[0], p[2]]; }))], base: g - .5, top: y(u) - .9 }); } }
   for (const [u, o] of [[2.5, -1], [L - 3, -1]]) { // green lamps curling over the walk, white globes
     const x = hw + .95, b0 = y(u), arc = Array.from({ length: 9 }, (_, k) => { const t = Math.PI * k / 8; return at(u, o * (x - .55 + .55 * Math.cos(t)), b0 + 3.3 + .55 * Math.sin(t)); });
     K.beam(at(u, o * x, b0 - .6), at(u, o * x, b0 + 3.3), .12, .12, BRACKET); for (let k = 0; k < 8; k++) K.beam(arc[k], arc[k + 1], .09, .09, BRACKET);
     const c = at(u, o * (x - 1.1), b0 + 3), S = (i, j) => { const t = i / 8 * 6.2832, v = j / 5 * Math.PI; return [c[0] + .25 * Math.sin(v) * Math.cos(t), c[1] + .25 * Math.cos(v), c[2] + .25 * Math.sin(v) * Math.sin(t)]; };
     for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) { const m = S(i + .5, j + .5); K.quad(S(i, j), S(i + 1, j), S(i + 1, j + 1), S(i, j + 1), m.map((v, k) => v - c[k]), GLOBE, PLAIN); }
   }
-  return K.mesh(material);
+  const m = K.mesh(material); m.userData.solids = piers; return m;
 }

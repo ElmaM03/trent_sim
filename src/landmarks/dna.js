@@ -5,13 +5,13 @@
 // repeat them and are a guess.
 import { Kit, PLAIN, GLASS, BOARD, RIB, ringOut } from './kit.js';
 
-const PANEL = '#b4b9c6', SEAM = '#8f94a1', CAP = '#d5d8de', BLOCK = '#605e63', ROOF = '#c6c8c8', GLAZE = '#48626a', FROST = '#cbdad8', FRAME = '#dde0e2', UNIT = '#d9d0bc', DUCT = '#c3c8cc', DARK = '#3d4044', STEEL = '#8794a0';
+const PANEL = '#b4b9c6', SEAM = '#8f94a1', CAP = '#d5d8de', BLOCK = '#a8a59d', ROOF = '#c6c8c8', GLAZE = '#48626a', FROST = '#cbdad8', FRAME = '#dde0e2', UNIT = '#d9d0bc', DUCT = '#c3c8cc', DARK = '#3d4044', STEEL = '#8794a0';
 const FOOT = 14.6, ONE = 21.15, TWO = 25.65, LOW = [17.05, 18.9], HIGH = [21.45, 23.25];
 const V = (p, y) => [p[0], y, p[1]], len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), along = (a, b, u) => { const L = len(a, b); return [a[0] + (b[0] - a[0]) * u / L, a[1] + (b[1] - a[1]) * u / L]; };
 
 function facade(K, a, b, { top = TWO, lo = FOOT, rows = lo > 16 ? [HIGH] : top > 22 ? [LOW, HIGH] : [LOW], doors = [] } = {}) {
   const L = len(a, b); K.wall(a, b, lo, top, PANEL, PLAIN); K.wall(a, b, top - .1, top + .06, CAP, PLAIN, .07);
-  if (lo < 16) { K.wall(along(a, b, -.06), along(a, b, L + .06), lo, LOW[0], BLOCK, PLAIN, .06); for (const y of [16.25, 16.65]) K.wall(a, b, y - .015, y + .015, '#4f4d52', PLAIN, .07); }
+  if (lo < 16) { K.wall(along(a, b, -.06), along(a, b, L + .06), lo, LOW[0], BLOCK, PLAIN, .06); for (const y of [16.25, 16.65]) K.wall(a, b, y - .015, y + .015, '#8b8880', PLAIN, .07); }
   for (const y of [19.95, 20.75, 24.05, 24.85]) if (y > lo + .2 && y < top - .35) K.wall(a, b, y - .02, y + .02, SEAM, PLAIN, .02);
   const n = Math.round(L / 6.2); for (let i = 1; i < n; i++) K.wall(along(a, b, L * i / n - .025), along(a, b, L * i / n + .025), Math.max(lo, LOW[0]), top - .1, SEAM, PLAIN, .02);
   if (L > 3) for (const [y0, y1] of rows) { // one long band, frosted where it meets the corners

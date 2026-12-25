@@ -38,7 +38,7 @@ async function main() {
   const field = makeHeightField(data.core, core, data.flats), { heightAt } = field, ground = paintGround(data, field, trees16, pave, renderer, touch);
   const terrain = buildTerrain(field, ground, data.outer, outer), decks = buildDecks(data, heightAt, BRIDGES);
   bar(.6, 'Raising the buildings'); await tick();
-  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS))), landmarks = buildLandmarks(buildings, heightAt, data);
+  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS))), landmarks = buildLandmarks(buildings, heightAt, data, ground);
   bar(.8, 'Planting the trees'); await tick();
   const trees = buildTrees(trees16, data, heightAt, buildings, ground, landmarks.clear), sky = buildSky(renderer), grass = buildGrass(field, ground, touch); if (touch) trees.range = 30;
   const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
@@ -68,7 +68,7 @@ async function main() {
 
   const frame = dt => {
     if (title.on) title.update(dt); else player.update(dt);
-    const fc = window.toolkit?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
+    const fc = window.toolkit?.freeCam; if (fc) { if (fc.fov) { camera.fov = fc.fov; camera.updateProjectionMatrix(); } camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     sky.update(camera.position); const now = performance.now() / 1000 % 3600; terrain.update(now); grass.update(player.pos, now); trees.time.value = now;
     shadow.update(renderer, scene, camera, hide, trees); trees.update(camera.position); if (!title.on) { name(performance.now()); map.draw(); }
     renderer.render(scene, camera);

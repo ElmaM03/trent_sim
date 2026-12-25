@@ -3,7 +3,7 @@
 // Outline: OpenStreetMap. Roof levels: LiDAR. Faces: Tom Arban's photos of both sides and the architects' sections.
 import { Kit, RIB, BOARD, PLAIN, GLASS } from './kit.js';
 
-const BUFF = '#c9b795', CAP = '#d8ccb4', COPPER = '#ad8478', EDGE = '#b8552f', WOOD = '#b0502c', BLACK = '#33353a', ROOF = '#b9b8b0', WHITE = '#e9e4d8', GLAZE = '#4c5f63', FRAME = '#2f3236', SLOT = '#3c4344';
+const BUFF = '#beb09a', CAP = '#d8ccb4', COPPER = '#ad8478', EDGE = '#b8552f', WOOD = '#b0502c', BLACK = '#33353a', ROOF = '#b9b8b0', WHITE = '#e9e4d8', GLAZE = '#4c5f63', FRAME = '#2f3236', SLOT = '#3c4344';
 
 // The whole building sits on one grid turned about 39 degrees: s runs north-east along the river, t runs toward it.
 const P = (s, t) => [.7757 * s + .6311 * t, -.6311 * s + .7757 * t];
@@ -26,8 +26,9 @@ export function buildAthletics({ material }) {
   slots(P(-351.8, 128.5), P(-351.8, 142.3), [[2, 1.2], [6, 1.2], [10, 1.2]], 3.2, 9.4);
   slots(P(-316.8, 109.5), P(-319.6, 119.8), [[2, 1.2], [6.5, 1.2]], 3.2, 8.8);
   slots(P(-319.6, 119.8), P(-330.5, 119.8), [[2, 1.2], [6.5, 1.2]], 3.2, 8.8);
-  slots(P(-347.8, 79.9), P(-340, 79.9), [[2.2, 3.4]], F, 5.4);                               // north doors
-  slots(P(-329.8, 88.7), P(-329.6, 96.5), [[3, 2.4]], F, 5.4);
+  { // the north entrance (Google Street View, looked at only): glass doors behind concrete piers, under two stepped fascias
+    const y = 3.62; K.glazing(P(-337.6, 88.75), P(-330.6, 88.7), y, 6.2, { ...glass, bay: 1.15, bars: [5.7], push: .08 }); K.prism(box(-339.6, 84.6, -329.6, 88.75), 6.2, 7.2, CAP, ROOF, BOARD); K.prism(box(-338, 86.2, -331, 88.75), 7.2, 8.1, CAP, ROOF, BOARD);
+    K.prism(box(-339.4, 84.8, -329.8, 88.7), F, y, CAP, CAP); for (const s of [-339, -336.6, -330.2]) K.prism(box(s - .3, 85, s + .3, 86.2), y, 6.2, CAP, CAP, BOARD); }
 
   // 2010 addition: the core under one roof, clad below piece by piece
   const T = 12.2, core = [[-408.1, 93], [-383.7, 93], [-383.7, 133.5], [-429.8, 133.5], [-429.8, 112], [-418.9, 112], [-418.9, 107.6], [-408.1, 107.6]].map(p => P(...p));
@@ -60,13 +61,14 @@ export function buildAthletics({ material }) {
   for (let y = T + .3; y < 14.1; y += .4) pent.forEach((a, i) => K.wall(a, pent[(i + 1) % 4], y, y + .14, '#26282b', PLAIN, .05));
   // rowing tanks: low, glass on three sides, thick dark roof
   const low = line([-429.8, 111.3], [-437.6, 111.3], [-437.6, 134.6], [-429.8, 134.6]).reverse();
-  low.slice(0, 3).forEach((a, i) => { const b = low[i + 1]; K.glazing(a, b, F, 5.2, { ...glass, bay: 2.2 }); K.wall(a, b, 5.1, 5.95, BLACK, PLAIN, .2); });
+  low.slice(0, 3).forEach((a, i) => { const b = low[i + 1]; K.glazing(a, b, F, 5.2, { ...glass, bay: 2.2 }); K.wall(a, b, F, 3.2, '#aaa69b', BOARD, .1); // block base (Street View)
+    K.wall(a, b, 5.1, 5.95, BLACK, PLAIN, .2); });
   K.cap(low, 5.95, ROOF); K.wall(P(-429.8, 134.6), P(-429.8, 133.5), F, 5.95, BLACK); 
   // the long black entrance canopy on concrete posts
   K.prism(box(-417, 84.6, -391, 93), 6.25, 6.95, BLACK, '#6b6d6c');
   const posts = [[-415.6, 85.8], [-400.5, 85.8], [-392.2, 85.8]]; for (const [s, t] of posts) K.prism(box(s - .3, t - .3, s + .3, t + .3), 1.5, 6.25, WHITE, WHITE, BOARD);
   // dark posts close the glass corners
   for (const [s, t, y] of [[-408.1, 93, T + .15], [-394.3, 139.1, 11.15], [-407, 139.1, 11.15], [-437.6, 111.3, 5.95], [-437.6, 134.6, 5.95], [-429.8, 112, T - .8]]) K.prism(box(s - .16, t - .16, s + .16, t + .16), F, y, BLACK);
-  const m = K.mesh(material); m.userData.solids = posts.map(([s, t]) => ({ rings: [box(s - .3, t - .3, s + .3, t + .3)], base: 3, top: 6 }));
+  const m = K.mesh(material); m.userData.solids = [...posts.map(([s, t]) => ({ rings: [box(s - .3, t - .3, s + .3, t + .3)], base: 3, top: 6 })), ...[-339, -336.6, -330.2].map(s => ({ rings: [box(s - .3, 85, s + .3, 86.2)], base: 2.5, top: 6 }))];
   return m;
 }

@@ -4,7 +4,7 @@
 import { Kit, picnic, RUBBLE, BOARD, GLASS, PLAIN, PLANK } from './kit.js';
 import { blocks } from './blocks.js';
 
-const STONE = '#c3b495', COPING = '#7d6350', FLAT = '#8b7a6c', SLATE = '#77838f', EAVE = '#6b4133', WOOD = '#8a5240', BAND = '#70392f', FRAME = '#38302b', GLAZE = '#46585e', DOOR = '#5a3b28', LAWN = '#8fa23f', TEAK = '#a9683f';
+const STONE = '#b5b0a4', COPING = '#7d6350', FLAT = '#8b7a6c', SLATE = '#77838f', EAVE = '#6b4133', WOOD = '#8a5240', BAND = '#70392f', FRAME = '#38302b', GLAZE = '#46585e', DOOR = '#5a3b28', LAWN = '#8fa23f', TEAK = '#a9683f';
 const GREEN = ['#66803a', '#728a3d', '#5c7637', '#8a983f'], TURN = ['#6b7d3a', '#7f863a', '#a3703a', '#74803a', '#5f7437'], RED = ['#b03c30', '#bd4a30', '#9c3530', '#c46236'];
 const F = -.4, UP = [0, 1, 0];
 
@@ -71,7 +71,7 @@ export function buildAlumni({ THREE, building, material }) {
   glass([-102.75, -124.9], [-107.85, -124.9], 1.5, 5.15, 1.25, [4]); // banner hall, facing the inner courtyard
   K.wall([-99.4, -131.8], [-99.4, -131.4], 5.9, 8.1, FRAME, GLASS, .04); // slot in the big slab
   for (const x of [-93.6, -91.6]) K.wall([x + .2, -114.2], [x - .2, -114.2], 2.4, 5.6, GLAZE, GLASS, .05);
-  K.wall([-95.4, -114.2], [-96.5, -114.2], 1.3, 3.5, DOOR, PLANK, .05); K.wall([-116.3, -135.2], [-116.3, -139.6], 1.2, 3.7, WOOD, PLANK, .05); K.wall([-116.3, -135], [-116.3, -139.8], 3.7, 4, STONE, BOARD, .07);
+  K.wall([-95.4, -114.2], [-96.5, -114.2], 1.3, 3.5, DOOR, PLANK, .05); for (const z of [-134.9, -137.5]) K.wall([-116.3, z], [-116.3, z - 2.3], 1.2, 3.6, '#2f4a3a', PLANK, .05); // two dark green garage doors (Street View) K.wall([-116.3, -135], [-116.3, -139.8], 3.7, 4, STONE, BOARD, .07);
   // front door: under its own little slate roof, between two concrete posts, a carved panel and a window above
   slate([-111.2, 4.4, -123.3], [-111.2, 4.4, -126.4], [-112.5, 3.92, -126.4], [-112.5, 3.92, -123.3]); eave([-112.5, -123.3], [-112.5, -126.4], 3.92, 1.2); K.tri([-111.2, 4.4, -123.3], [-112.5, 3.92, -123.3], [-111.2, 3.75, -123.3], [0, 0, 1], EAVE);
   K.wall([-111.2, -124.4], [-111.2, -126.4], 4.4, 6, BAND, PLANK, .04); glass([-111.2, -124.5], [-111.2, -126.3], 4.95, 5.85, .9, [], .08);

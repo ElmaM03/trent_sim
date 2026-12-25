@@ -30,6 +30,7 @@ const PLACES = [
   { name: 'Archaeology Centre', bank: 'East Bank', tier: 3, ids: ['w173715572'] },
   { name: 'Crime Scene Facility', bank: 'East Bank', tier: 3, ids: ['w1301085427'] },
   { name: 'Mackenzie House', bank: 'East Bank', tier: 3, ids: ['w472431544'] },
+  { name: 'GO Bus Stop', bank: 'East Bank', tier: 3, ids: ['l212_147'] },
   { name: 'Power House', bank: 'Nassau Mills dam', tier: 2, at: [-409.7, 682.3], r: 34 },
 ];
 const NEAR = 12; // metres from a wall that still count as "at" a building

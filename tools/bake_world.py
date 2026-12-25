@@ -252,7 +252,7 @@ decks.append({'k': 'path', 'w': 5.4, 'p': [round(v, 2) for x, y in RAMP for v in
 decks += [{'own': 1, 'k': 'path', 'w': 4.5, 'p': [107, 6.86, 90.55, 142, 6.86, 89.45, 178, 6.86, 88.2]}, {'own': 1, 'k': 'path', 'w': 6, 'p': [184, 6.88, 96.6, 173.4, 6.88, 98.6]}, {'own': 1, 'k': 'path', 'w': 7.4, 'p': [180.1, 6.88, 88, 180.1, 6.88, 98]},
           {'own': 1, 'k': 'path', 'w': 6, 'p': [170.4, 6.86, 98.6, 165.1, 3.42, 99.1]}, {'own': 1, 'k': 'path', 'w': 10, 'p': [183.3, 6.91, 99, 185.5, 6.91, 126.6]}]
 # Science Complex: steps up to the plaza doors, drawn by src/landmarks/science.js
-decks += [{'own': 1, 'k': 'path', 'w': 3, 'p': [145, 5.72, -62.4, 144.9, 6.5, -64.3, 144.9, 6.5, -65.6]}]
+decks += [{'own': 1, 'k': 'path', 'w': 3, 'p': [145, 5.72, -62.4, 144.9, 6.5, -64.3, 144.9, 6.5, -65.6]}, {'own': 1, 'k': 'path', 'w': 2.7, 'p': [148.5, 5.72, -56.9, 149.6, 6.4, -56.9, 150.7, 6.4, -56.9]}]
 # Environmental Sciences Building: walkways and stairs measured in the raw scan, drawn by src/landmarks/enviro.js. The promenade is cut where the south walkway and the terrace replace it
 def _cut(d):
     P = [d['p'][i:i + 3] for i in range(0, len(d['p']), 3)]
@@ -290,6 +290,9 @@ _near = lambda x, z: min(range(len(_r)), key=lambda i: (_r[i][0] - x) ** 2 + (_r
 _i, _j = _near(-49.8, 22.5), _near(-75, 50.1); _r = _r[_i:] + _r[:_i]; _j = (_j - _i) % len(_r)
 _new = (WS.UPPER_EDGE + _r[_j + 1:]) if _j < len(_r) / 2 + 2 else ([_r[0]] and WS.UPPER_EDGE[::-1] + _r[1:_j]); plazas[_up] = (Polygon(_new).buffer(0), _h); print('upper plaza', round(_g.area), '->', round(plazas[_up][0].area))
 decks = [d for d in decks if d.get('own') or d.get('name') or not (d['k'] == 'steps' and any(abs(d['p'][0] - x) < .6 and abs(d['p'][2] - z) < .6 for x, z in ((144.64, -11.36), (118.08, -9.97), (-64.14, 51.95))) or d['k'] == 'path' and any(abs(d['p'][0] - x) < .6 and abs(d['p'][2] - z) < .6 for x, z in ((141.79, -14.2), (121.18, -19.06), (-65.92, 70.91), (-64.58, 42.14), (-63.57, 64.62))))]
+_ramp = _box(-46.6, 60, -43, 78.8); plazas = [((max(polys(g.difference(_ramp)), key=lambda q: q.area) if g.contains(_pt(-50, 90)) else g), h) for g, h in plazas]   # Bata: a brick ramp beside the diagonal steps
+decks.append({'own': 1, 'k': 'path', 'w': 2.9, 'p': [-45.05, 5.44, 70.5, -45, 6.36, 79]})
+_nr = lambda g, h: {'nr': 1} if _box(-76, 39, -27, 110).contains(g.centroid) and h < 7.9 or h == 9.3 else {}   # no metal rails there: court.js draws the real walls and curbs
 for d in decks:
     if d['k'] == 'steps' and abs(d['p'][0] + 74.52) < .6 and abs(d['p'][2] - 73.78) < .6: d['p'] = [-74.52, 2.65, 73.78, -71.9, 3.3, 72.6, -69, 3.95, 71.6]
     if d['k'] == 'steps' and abs(d['p'][0] + 85.54) < .6 and abs(d['p'][2] + 20.25) < .6: d['w'] = 5.5
@@ -306,6 +309,11 @@ decks.append({'k': 'path', 'w': 3, 'p': [-46.4, 5.42, 69, -43.6, round(max(5.0, 
 _step = lambda s: [(Polygon(q).buffer(.02), h) for q, h in bands(*s)]
 from forecourt import bands
 own_plazas = [b for s in WS.FLIGHTS for b in _step(s)] + [(Polygon(q).buffer(.02), h) for q, h in FC_FLOORS] + [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
+_gz = lambda u, v: (110.3 + .99956 * u + .02967 * v, 90.3 - .02967 * u + .99956 * v)   # Gzowski College, north slab: the floor of the passage under it
+own_plazas.append((Polygon([_gz(*p) for p in ((25.4, -13.55), (38.9, -13.55), (38.9, -1), (25.4, -1))]), 6.86))
+own_plazas.append((Polygon([(185.4, 88.3), (200.4, 88), (200.4, 94.5), (185.4, 94.5)]), 6.96))   # and of the one under its east slab
+for q in paths:   # the mapped path runs along that passage's south wall: move it to the middle
+    if max(abs(a - b) for a, b in zip(q['p'][:2] + q['p'][-2:], [199.1, 93.6, 187.2, 94.1])) < .3 or q['p'][-2:] == [199.1, 93.6] or q['p'][:2] == [187.2, 94.1]: q['p'] = [91.6 if v in (93.6, 94.1) else v for v in q['p']]
 own_plazas += [(Polygon(WS.TERRACE), 8.1), (Polygon([(126.5, -6.4), (129.2, -6.4), (129.2, -3.1), (126.5, -3.1)]), 7.2)] + [(Polygon(_O(q)), 7.24) for q in (   # Wenjack's terrace; the lawns of the roof garden
     [(70.5, -6), (98.9, -3.7), (123.7, -2.1), (123, 7.4), (117.2, 6.8), (117, 10), (72.2, 6.8), (75.3, -1)], [(127.9, -4.3), (130.3, -4.3), (130.3, -2), (156, -3.6), (184, -3.5), (184, 17), (171.7, 8.9), (126.8, 9.9)],
     [(127.1, 22.8), (139.2, 23.7), (184, 26.3), (184, 37.9), (152, 35.8), (138.2, 37.4), (138.05, 45), (133, 45.3), (133, 41), (126.2, 41)])]
@@ -349,7 +357,12 @@ own_plazas += [(Polygon([PW(*p) for p in ((3, 14.6), (5, 14.6), (5, -15), (20, -
                (_pw([(19.5, -84.2), (26.1, -84.2), (26.1, -18), (27.5, -18), (27.5, 16.1), (20, 16.1), (20, -15), (19.5, -18)]), 1.5), (_pw([(3, 16), (28.6, 16), (28.6, 26), (3, 26)]), 1.55)]
 decks += [{'own': 1, 'k': 'path', 'w': 7.8, 'p': [round(q, 2) for u, v, y in ((-.9, 15, .34), (-.9, 25.8, 1.72)) for q in (PW(u, v)[0], y, PW(u, v)[1])]},
           {'own': 1, 'k': 'path', 'w': 5, 'p': [round(q, 2) for u, v, y in ((23, -83.6, 1.5), (23, -92, 1.1)) for q in (PW(u, v)[0], y, PW(u, v)[1])]}]
-W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'rings': flat(p, .2)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
+# GO bus stop at Gzowski College: the scan had joined the shelter and a parked coach into one building; keep the shelter's roof
+_bs = lambda s, t: (209.67 + .0384 * s + .9993 * t, 147.55 + .9993 * s - .0384 * t)
+for b in blds:
+    if b['id'] == 'l212_147': b['rings'] = [[round(v, 1) for p in ((5.6, -2.4), (5.6, 2.4), (-5.6, 2.4), (-5.6, -2.4)) for v in _bs(*p)]]
+own_plazas += [(Polygon([_bs(*p) for p in ((-6, -2.6), (7.6, -2.6), (7.6, 2.45), (-6, 2.45))]), 6.8), (Polygon([_bs(*p) for p in ((7.6, 1), (9, 1), (9, 3.35), (7.6, 3.35))]), 6.62)]
+W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'rings': flat(p, .2), **_nr(p, h)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 from collections import Counter

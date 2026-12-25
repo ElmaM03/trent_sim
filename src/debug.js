@@ -6,7 +6,7 @@
 //   toolkit.bench(60)                     GPU-synced ms per frame (median and p90), draw calls, triangles
 //   toolkit.go(x, z)                      moves the player (local metres: +x east, +z south)
 //   toolkit.look(yaw, pitch)              aims the camera (radians; yaw 0 looks north, pitch < 0 looks down a bit)
-//   toolkit.freeCam = { pos: [x, y, z], at: [x, y, z] }   a free camera for overviews; set it back to null after
+//   toolkit.freeCam = { pos: [x, y, z], at: [x, y, z] }   a free camera for overviews; set it back to null after (fov: degrees, optional)
 //   toolkit.info                          what was built: counts, triangles, draw calls, landmarks
 // Keep these out of the shipped build if you like, but keep them while you build: you cannot judge what you
 // cannot snapshot or measure.

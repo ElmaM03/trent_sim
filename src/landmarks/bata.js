@@ -4,7 +4,7 @@
 // Outline: OpenStreetMap, checked against LiDAR. Heights: LiDAR (roof 17.6, tower 25) and the original section (four 12 ft floors).
 import { Kit, offset, RUBBLE, BOARD, GLASS, PLAIN } from './kit.js';
 
-const STONE = '#c3b59d', SMOOTH = '#d2c6b1', EAVE = '#6d6257', EAVE_TOP = '#8b8378', GLAZE = '#4f5653', FRAME = '#4a4038', ROOF = '#b3ab9d', DARK = '#3a3d3b';
+const STONE = '#b1aea6', SMOOTH = '#c7c4bc', EAVE = '#6d6257', EAVE_TOP = '#8b8378', GLAZE = '#4f5653', FRAME = '#4a4038', ROOF = '#b3ab9d', DARK = '#3a3d3b';
 const ROOF_Y = 17.6, FLOORS = [2.95, 6.6, 10.25, 13.9];
 
 export function buildBata({ heightAt, material }) {

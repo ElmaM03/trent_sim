@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, LIGHT, FOG, palette } from './look.js';
 import { inside, rng, Grid } from './geom.js';
 const CELL = 126;
+// where Google Street View shows pines and spruces, the scan's evergreen score is trusted sooner: [x0, z0, x1, z1]
+const PINES = [[-250, 185, -165, 295], [-215, 165, -120, 240], [318, -60, 375, 190], [285, -135, 335, -60], [-330, 380, -240, 470], [-440, 400, -370, 465], [-400, 400, -330, 470]];
 
 function leafTexture() { // left half: a clump of round leaves; right half: a drooping evergreen spray
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'), r = rng(5); g.fillStyle = '#fff';
@@ -72,7 +74,7 @@ export function buildTrees(raw, data, heightAt, buildings, ground, clear = []) {
     const x = raw[i] / 10, z = raw[i + 1] / 10, h = raw[i + 2] / 10, rad = raw[i + 3] / 100;
     if (ground.isWater(x, z) || ground.isRoad(x, z) || buildings.grid.at(x, z).some(b => inside(b.rings, x, z))) continue; // lamp posts, boats, roof clutter
     if (clear.some(c => x > c[0] && z > c[1] && x < c[2] && z < c[3] && h < c[4])) continue; // [x0, z0, x1, z1, height]: towers and pergolas the scan took for trees
-    const kind = raw[i + 4] > 85 && h > 4 ? 1 : 0, key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    const kind = raw[i + 4] > (PINES.some(c => x > c[0] && z > c[1] && x < c[2] && z < c[3]) ? 62 : 85) && h > 4 ? 1 : 0, key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
     if (!cells.has(key)) cells.set(key, [[], []]);
     cells.get(key)[kind].push([x, z, h, rad]); count++; ever += kind;
     if (h > 3.5) trunks.add([x, z, Math.min(.45, .08 + h * .016)], x - .8, z - .8, x + .8, z + .8);
