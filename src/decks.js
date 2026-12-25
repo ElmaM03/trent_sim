@@ -20,7 +20,7 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   for (const q of data.plazas) {
-    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y }; if (!q.own) tops.push(t);
+    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y, c: q.c }; if (!q.own) tops.push(t);
     grid.add(t, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
   }
   // the highest walkable level at (x, z) that is not above `limit`, or -Infinity
@@ -50,9 +50,21 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     } else bar(a, b, w * 2, .5, mid.x > 32 || tops.some(t => inside(t.rings, mid.x, mid.z)) ? palette.brick : palette.concrete); // the east bank walkways are brick, Faryon Bridge is concrete
     for (const e of [-1, 1]) if (drop(mid.x + s.x * e * (w + .5), mid.y, mid.z + s.z * e * (w + .5))) { const o = s.clone().multiplyScalar(e * (w - .1)); rail(a.clone().add(o), b.clone().add(o)); }
   }
-  for (const { rings, y } of tops) {
+  // wide flights: [top edge, foot edge, top height, foot height, treads]; each tread is a slab reaching down behind the next
+  const quad = (a, b, c, d, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d].flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals(); add(g, col); };
+  for (const [ax, az, bx, bz, cx, cz, ex, ez, y0, y1, n] of data.stairs || []) {
+    const flip = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0, h = i => y0 + (y1 - y0) * i / (n + 1), at = (t, s, y) => { const u = [ax + (cx - ax) * t, az + (cz - az) * t], v = [bx + (ex - bx) * t, bz + (ez - bz) * t], p = s ? v : u; return [p[0], y, p[1]]; };
+    const face = (a, b, c, d, col) => flip ? quad(a, d, c, b, col) : quad(a, b, c, d, col);
+    for (let i = 0; i <= n; i++) {
+      face(at(i / n, 0, h(i)), at(i / n, 0, h(i + 1)), at(i / n, 1, h(i + 1)), at(i / n, 1, h(i)), palette.base); if (i === n) break;
+      face(at(i / n, 0, h(i + 1)), at((i + 1) / n, 0, h(i + 1)), at((i + 1) / n, 1, h(i + 1)), at(i / n, 1, h(i + 1)), palette.steps);
+      for (const s of [0, 1]) { const f = Math.min(y0, y1) - 2.4, q = [at(i / n, s, h(i + 1)), at(i / n, s, f), at((i + 1) / n, s, f), at((i + 1) / n, s, h(i + 1))]; (s ? !flip : flip) ? quad(q[3], q[2], q[1], q[0], palette.base) : quad(...q, palette.base); }
+    }
+  }
+  for (const [ax, ay, az, bx, by, bz] of data.walls || []) { const a = V(ax, ay, az), b = V(bx, by, bz); for (let h = 0; h < 6; h += 1.5) bar(a.clone().setY(ay - h), b.clone().setY(by - h), .35, 1.6, palette.concrete); }
+  for (const { rings, y, c } of tops) {
     const shape = new THREE.Shape(rings[0].map(p => new THREE.Vector2(p[0], -p[1]))); shape.holes = rings.slice(1).map(r => new THREE.Path(r.map(p => new THREE.Vector2(p[0], -p[1]))));
-    add(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y - .02, 0), palette.brick);
+    add(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y - .02, 0), c ? palette.steps : palette.brick);
     for (const r of rings) for (let i = 0; i < r.length; i++) {
       const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 3)); if (L < .1) continue;
       const nx = (bz - az) / L, nz = -(bx - ax) / L; // outward (rings are oriented by the bake)

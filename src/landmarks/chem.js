@@ -49,13 +49,15 @@ function labBox(K, solid, ring, h, { open = false } = {}) {
     const k = Math.floor(L / 3.2); for (let j = 1; j < k; j++) { const m = j / k, u = at(a, b, L * m); K.beam(V(u, TOP + .3), p.map((v, x) => v + (q[x] - v) * m), .07, .07, PALE); }
     if (open) K.quad(V(a, 8), V(b, 8), q, p, n.map(v => -v), CONC); });
   const y = v => open ? 8 : v[2] - .02; for (let i = 1; i + 1 < r.length; i++) K.tri(V(out(r[0], .3), y(r[0])), V(out(r[i], .3), y(r[i])), V(out(r[i + 1], .3), y(r[i + 1])), UP, open ? GRAVEL : DECK);
-  solid(ring, Math.max(...h));
+  solid(r.map(p => out(p, .16)), Math.max(...h));
 }
 function stack(K, x, z, dx, dz, top = 18.9) { // exhaust stack with its elbow
   const ring = (r, n = 10) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.283) * r, z + Math.sin(i / n * 6.283) * r]);
   K.prism(ring(.46), 11, top, STEEL, DARK); K.prism(ring(.54), 13.6, 13.75, FRAME); K.beam([x, 11.6, z], [x + dx, 9.4, z + dz], 1, 1, STEEL); K.beam([x + .75, 10.5, z], [x + .75, 13.7, z], .14, .14, DARK); K.beam([x, 13.4, z], [x + .75, 13.4, z], .1, .1, DARK);
 }
 
+// outline of the deck, the same as _deck in tools/bake_world.py
+const DECK_EDGE = [[67.9, -3.4], [70.15, -5.45], [70.5, -6], [98.9, -3.7], [123.4, -2.1], [123.4, -4], [127.9, -4.3], [130.3, -4.3], [130.3, -2], [156, -3.6], [184, -3.5], [184, 37.9], [152, 35.8], [138.2, 37.4], [138.05, 45], [133, 45.3], [133, 41], [126.2, 41], [122.6, 40], [124.5, 28], [125.2, 17.3], [122.8, 18], [122.6, 15.8], [120.8, 15.7], [120.8, 14.6], [108, 13.1], [95, 11.6], [83, 10.2], [66.9, 9.2]];
 export function buildChem({ building, material }) {
   const K = new Kit(), solids = [], solid = (ring, top) => solids.push({ rings: [ringOut(ring)], base: FOOT, top });
   const area = (ring, y, col) => K.cap(R(ring), y, col);
@@ -63,14 +65,17 @@ export function buildChem({ building, material }) {
   const hole = [[140.2, 14], [174.5, 12.7], [174.2, 18.3], [182.3, 20.7], [183, 22.7], [174, 21.6], [146.7, 19], [140.2, 18.3]];
   area([[67.9, -3.4], [70.15, -5.45], [75.3, -1], [72.2, 6.8], [117, 10], [117.2, 6.8], [123, 7.4], [123.4, -4], [127.9, -4], [126.8, 9.9], [126.8, 22.8], [126.2, 41], [122.6, 40], [124.5, 28], [125.2, 17.3], [122.8, 18], [122.6, 15.8], [120.8, 15.7], [120.8, 14.6], [95, 11.6], [83, 10.2], [66.9, 9.2]], TOP, BRICK);
   area([[126.8, 9.8], [171.7, 8.8], [184, 17], [184, 20.7], [182.3, 20.7], [174.2, 18.3], [174.5, 12.7], [140.2, 14], [140.2, 18.3], [126.8, 18.3]], TOP, BRICK); area([[126.8, 18.3], [140.2, 18.3], [146.7, 19], [174, 21.6], [183, 22.7], [182.3, 20.7], [184, 20.7], [184, 26.5], [139.2, 23.9], [126.8, 22.9]], TOP, BRICK);
-  const LAWN = 7.17;
+  const LAWN = 7.24;
   area([[70.5, -6], [98.9, -3.7], [123.7, -2.1], [123, 7.4], [117.2, 6.8], [117, 10], [72.2, 6.8], [75.3, -1]], LAWN, GRASS);
   area([[127.9, -4.3], [130.3, -4.3], [130.3, -2], [156, -3.6], [184, -3.5], [184, 17], [171.7, 8.9], [126.8, 9.9]], LAWN, GRASS);
-  area([[127.1, 22.8], [139.2, 23.7], [184, 26.3], [184, 37.9], [152, 35.8], [138.2, 37.4], [138.2, 41], [126.2, 41]], LAWN, GRASS);
+  area([[127.1, 22.8], [139.2, 23.7], [184, 26.3], [184, 37.9], [152, 35.8], [138.2, 37.4], [138.05, 45], [133, 45.3], [133, 41], [126.2, 41]], LAWN, GRASS);
   area([[167, 4.1], [171.7, 4.1], [171.7, 9], [167.5, 8.8]], LAWN + .03, BRICK); area([[139.2, 23.7], [141.3, 23.8], [141.3, 29], [139.2, 28.8]], LAWN + .03, BRICK);
   area([[81, 0], [88.2, 0], [88, 5], [80.5, 4.5]], LAWN + .03, GRAVEL); area([[168, 25.3], [184, 26.3], [180, 28.8], [168, 28.4]], LAWN + .03, GRAVEL); area([[164, 6], [167, 5.6], [169.5, 8.8], [167.5, 8.8]], LAWN + .03, GRAVEL);
   area([[76, .7], [80.8, .7], [80.3, 4.5], [73.6, 4.1]], LAWN + .03, STRAW);
   for (const [p, q] of [[[81, 0], [88.2, 0]], [[88.2, 0], [88, 5]], [[80.5, 4.5], [88, 5]], [[76, .3], [81, .3]], [[72.2, 6.8], [117, 10]], [[75.3, -1], [72.2, 6.8]], [[126.8, 9.9], [167.5, 9]], [[171.7, 8.9], [184, 17]], [[127.9, -4.3], [126.8, 9.9]], [[127.1, 22.8], [126.2, 41]], [[127.1, 22.8], [139.2, 23.7]]]) K.beam(V(O(p), 7.2), V(O(q), 7.2), .3, .32, PALE);
+  for (const [p, q, h] of [[[70.6, -5.9], [75.3, -1], 7.6], [[75.3, -1], [72.2, 6.8], 7.75]]) { const a = O(p), b = O(q), n = Kit.out(a, b), P = (r, d) => [r[0] + n[0] * d, r[1] + n[2] * d], s = [P(a, .18), P(b, .18), P(b, -.18), P(a, -.18)]; K.prism(s, 6.9, h, CONC, PALE); solid(s, h); } // planter walls beside the walk
+  for (const [p, q, c] of [[[184, -3.5], [184, 17], GRASS], [[184, 17], [184, 26.3], BRICK], [[184, 26.3], [184, 37.3], GRASS], [[138.05, 45], [133, 45.3], GRASS], [[133, 45.3], [133, 41], GRASS], [[133, 41], [126.2, 41], GRASS]]) K.wall(O(p), O(q), 5.4, c === GRASS ? LAWN : TOP, c);
+  K.cap([[126.5, -6.4], [129.2, -6.4], [129.2, -3.1], [126.5, -3.1]], 7.2, GRASS); solid([[126.5, -6.4], [129.2, -6.4], [129.2, -3.1], [126.5, -3.1]], 6.6);
   // tufts of tall grass
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const tufts = (x0, z0, x1, z1, n, s = 1) => { for (let i = 0; i < n; i++) { const c = O([x0 + (x1 - x0) * rnd(), z0 + (z1 - z0) * rnd()]), col = ['#a9a054', '#8f9a4a', '#b9a562', '#7f9446'][i % 4]; for (let k = 0; k < 6; k++) { const t = k * 1.047 + rnd(), h = s * (.55 + rnd() * .5), w = .07, dx = Math.cos(t), dz = Math.sin(t), a = [c[0] - dz * w, LAWN, c[1] + dx * w], b = [c[0] + dz * w, LAWN, c[1] - dx * w], e = [c[0] + dx * .4 * s, LAWN + h, c[1] + dz * .4 * s]; K.tri(a, b, e, [dx, .4, dz], col); K.tri(a, b, e, [-dx, -.4, -dz], col); } } };
@@ -80,6 +85,10 @@ export function buildChem({ building, material }) {
   retain(K, solid, N1[0], N1[1]); retain(K, solid, N1[1], N1[2], { top: 7.3 }); retain(K, solid, N2[0], N2[1]); retain(K, solid, N2[1], N2[2], { top: 7.3 }); retain(K, solid, N2[2], N2[3], { top: 8, top1: 7.4 }); retain(K, solid, O([130.3, -4.3]), N2[0]);
   retain(K, solid, S3[0], S3[1], { top: 7.4, top1: 8 }); retain(K, solid, S3[1], S3[2], { top: 7.3 }); retain(K, solid, S3[2], O([138, 46]), { top: 7.8, top1: 6.5 });
   retain(K, solid, W3[0], W3[1], { top: 5.6, top1: 7.9 }); retain(K, solid, W3[1], W3[2]); retain(K, solid, W3[2], W3[3]); retain(K, solid, O([66.9, 8.8]), O([67.8, -3]));
+  K.wall(O([67.8, -3]), O([70.4, -5.8]), FOOT, 7, CONC); K.wall(O([123.7, -2.1]), O([127.9, -4.3]), FOOT, 7, CONC); retain(K, solid, O([125.2, 17.3]), O([122.9, 18]), { top: 8 }); // the faces below the walks
+  // nobody gets in under the deck, the stairs or the ramp
+  solids.push({ rings: [ringOut(R(DECK_EDGE)), ringOut(R(hole))], base: FOOT, top: 6.6 });
+  const beneath = (a, b, w, n) => { const L = Math.hypot(b[0] - a[0], b[2] - a[2]), s = [-(b[2] - a[2]) / L * w, (b[0] - a[0]) / L * w], P = t => a.map((v, i) => v + (b[i] - v) * t); for (let i = 0; i < n; i++) { const p = P(i / n), q = P((i + 1) / n); solid([[p[0] - s[0], p[2] - s[1]], [q[0] - s[0], q[2] - s[1]], [q[0] + s[0], q[2] + s[1]], [p[0] + s[0], p[2] + s[1]]], p[1] - .1); } };
   { const L = len(N1[0], N1[1]); fold(K, N1[0], N1[1], [[1.5, .05, 7.8], [9, 1, 5.25], [L, 1, 5.25]], { ribbon: [6, L] }); const M = len(N1[1], N1[2]); fold(K, N1[1], N1[2], [[0, 1, 5.25], [M - 1, .8, 5.25]], { top: 7.3 }); }
   { const L = len(N2[0], N2[1]); fold(K, N2[0], N2[1], [[4, .05, 7.8], [12, 1, 5.25], [L, 1, 5.25]], { ribbon: [9, L] }); const M = len(N2[1], N2[2]); fold(K, N2[1], N2[2], [[0, 1, 5.25], [M, .7, 5.6]], { top: 7.3 }); }
   { const L = len(S3[0], S3[1]); fold(K, S3[0], S3[1], [[11, .05, 7.8], [22, .8, 5.3], [L, 1, 5.2]], { ribbon: [18, L], top: 8.02 }); const M = len(S3[1], S3[2]); fold(K, S3[1], S3[2], [[0, 1, 5.2], [M - .6, .3, 6.4]], { top: 7.3 }); }
@@ -90,9 +99,10 @@ export function buildChem({ building, material }) {
   { const L = len(...cn); fold(K, ...cn, [[3, .1, 6.9], [9, .7, 5.35], [22, .9, 5], [L, .5, 5.1]], { ribbon: [7, L - 1], glass: GLAZE }); const M = len(...cs2); fold(K, ...cs2, [[0, .3, 5.2], [12, .9, 5], [M - 3, .6, 5.4], [M, .1, 6.6]], { ribbon: [0, M - 4], top: 8.1, glass: GLAZE }); }
   K.cap(h, FLOOR, GRAVEL);
   for (const q of [[[146, 16.6], [174, 17.6], [174, 20.8], [146, 18.4]], [[167.5, 17.4], [173.9, 13.4], [174, 17.8]], [[153.5, 17], [157, 14.4], [159, 14.4], [156, 17]], [[158, 17], [161.5, 14.2], [163, 14.2], [160.5, 17.1]]]) area(q, FLOOR + .03, PALE);
-  for (const [x, z, s] of [[165.8, 15.6, 1], [166.2, 16.9, .8]]) K.beam(V(O([x - s * .8, z]), FLOOR + .35), V(O([x + s * .8, z + .2]), FLOOR + .4), .9 * s, .8, '#b7b0a0', PLAIN, .6 * s, .6);
+  for (const [x, z, s] of [[165.8, 15.6, 1], [166.2, 16.9, .8]]) K.beam(V(O([x - s * .8, z]), FLOOR + .35), V(O([x + s * .8, z + .2]), FLOOR + .4), .9 * s, .8, '#b7b0a0', PLAIN, .6 * s, .6); for (const [x, z] of [[165.8, 15.6], [166.2, 16.9]]) { const p = O([x, z]); solid([[p[0] - .85, p[1] - .45], [p[0] + .85, p[1] - .25], [p[0] + .85, p[1] + .55], [p[0] - .85, p[1] + .4]], FLOOR + .8); }
   { const a = [172.6, FLOOR, 20.6], b = [183.4, TOP, 22.85], n = 30, s = [-.204, .979], w = 1, P = (t, k, y) => { const m = k * (1.75 - .7 * t); return [a[0] + (b[0] - a[0]) * t + s[0] * m, y, a[2] + (b[2] - a[2]) * t + s[1] * m]; }; // stairs
     for (let i = 0; i < n; i++) { const y = a[1] + (b[1] - a[1]) * (i + 1) / n; K.quad(P(i / n, -w, y), P((i + 1) / n, -w, y), P((i + 1) / n, w, y), P(i / n, w, y), UP, PALE); K.quad(P(i / n, -w, y - .17), P(i / n, w, y - .17), P(i / n, w, y), P(i / n, -w, y), [-1, 0, 0], CONC); }
+    for (const k of [-w, w]) K.quad(P(0, k, FOOT), P(1, k, FOOT), P(1, k, b[1] - .1), P(0, k, a[1]), [s[0] * k, 0, s[1] * k], CONC); beneath(a, b, 1, 12);
     for (const k of [-.84, .8]) K.beam(P(.05, k, a[1] + 1.25), P(.93, k, b[1] + .67), .06, .06, STEEL); K.quad([183.2, TOP + .01, 21.7], [184.3, TOP + .01, 21.9], [184, TOP + .01, 24], [183, TOP + .01, 23.95], UP, PALE); }
   { const a = O([140.25, 14.2]), b = O([140.25, 18.2]); K.glazing(a, b, FLOOR, 6.9, { glass: GLAZE, frame: FRAME, bay: 1.3, bars: [4.7], push: .05 }); K.wall(at(a, b, 1.4), at(a, b, 3.2), FLOOR, 4.6, DARK, GLASS, .1); K.beam(V(O([140.2, 16.2]), 5.9), V(O([144.6, 16.4]), 5.8), 3.9, .22, PALE); K.beam(V(O([144.2, 15]), FLOOR), V(O([144.2, 15]), 5.8), .16, .16, STEEL); } // way in below the middle box
   // --- the glass hall
@@ -110,6 +120,8 @@ export function buildChem({ building, material }) {
     K.quad(S(p, -1.25, p[2]), S(q, -1.25, q[2]), S(q, 1.2, q[2]), S(p, 1.2, p[2]), UP, PALE); for (const d of [1.2, -1.25]) if (d > 0 || i < 1) { K.quad(S(p, d, FOOT), S(q, d, FOOT), S(q, d, q[2] + .15), S(p, d, p[2] + .15), n.map(v => v * d), CONC); K.quad(S(p, d - .02 * Math.sign(d), p[2]), S(q, d - .02 * Math.sign(d), q[2]), S(q, d - .02 * Math.sign(d), q[2] + .15), S(p, d - .02 * Math.sign(d), p[2] + .15), n.map(v => -v * d), CONC);
       if (d < 0 || i < 2) { const L = len(p, q), k = Math.round(L / 2); for (let j = 0; j <= k; j++) { const t = j / k, r = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], y = p[2] + (q[2] - p[2]) * t; K.beam(S(r, d * .97, y), S(r, d * .97, y + 1.1), .06, .06, STEEL); } for (const y of [.4, .75, 1.1]) K.beam(S(p, d * .97, p[2] + y), S(q, d * .97, q[2] + y), .05, .05, STEEL); }
       const f = r => [r[0] + n[0] * d, r[1] + n[2] * d], g = r => [r[0] + n[0] * (d + .5 * Math.sign(d)), r[1] + n[2] * (d + .5 * Math.sign(d))]; if (i < 2) solid([f(p), f(q), g(q), g(p)], q[2] + 1.1); } }
+  for (let i = 0; i < 3; i++) { const v = p => [p[0], p[2], p[1]]; beneath(v(ramp[i]), v(ramp[i + 1]), 1.25, i === 2 ? 2 : 6); }
+  solid(R([[107, 12.2], [121.5, 13.9], [121.2, 16.3], [116, 16.15], [107, 14]]), 8.6); // the low east end of the roof
   // --- the wedge: a concrete base and glass, wrapped in folded metal
   const r = R([[99.9, 18.15, 7.45], [123.7, 17.9, 9.1], [123.3, 20.9, 8.95], [101.6, 22.8, 7.3]]), i4 = R([[101, 18.3], [123.2, 18.05], [122.8, 20.1], [102.4, 21.7]]), hy = p => 7.35 + (p[0] - 101) / 23.5 * 1.6 - .3;
   K.quad(...r.map(p => V(p, p[2])), UP, ROOF); K.quad(...r.map(p => V(p, p[2] - .3)), DOWN, SOFFIT); r.forEach((p, i) => { const q = r[(i + 1) % 4]; K.beam(V(p, p[2] - .13), V(q, q[2] - .13), .14, .32, PALE); });

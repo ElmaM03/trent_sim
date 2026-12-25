@@ -88,6 +88,16 @@ Positions come from Trent's public building layer and were checked against 2025 
   survey pavement found 80% -> 90%, share of ours that is real 93% -> 91%.
 - About half of the edge points are seen on both sides; the rest (trees, walls, junctions) use the usual width of that path.
 - Walk test: 78 of 80 longer paths can be walked end to end. Blocked at (-162, 40) and (213, 141), next to buildings.
+- Corrections from ClassFind's photo walks (https://www.classfind.com/trent, reference only) and an overlay of the game's path edges on the aerial view. Aerial positions sit about 0.85 m west and 1.15 m north of the scan. Heights: raw 2025 scan.
+  - Plaza in front of Environmental Sciences: `tools/forecourt.py` (walkable shapes) and `src/landmarks/forecourt.js` (drawing) hold the same numbers; change both together. Two flights of steps, sunken entrance court with steps and ramp, glass porch, walk past the chimney.
+  - Wide steps by Bata Library and either side of Wenjack Theatre: `tools/widesteps.py`, written to `stairs`, `walls` and plazas with `c` (concrete) in world.json, drawn by `src/decks.js`. Bata's lower plaza is two levels, 5.42 and 6.36.
+  - `tools/bake_paving.py`: Otonabee forecourt and drop-off, bus loop, DNA Building's east parking row, brick walks at Otonabee, Champlain and Science/Wenjack.
+  - Best guesses: where the steps beside Bata's covered walkway join the lower plaza; brick on the shaded Champlain walk. Not compared this way: areas away from the centre, and Gzowski's south side.
+  - Walk test: 11 routes both ways; 42 of 46 mapped paths in the centre. The four stops, (-88, -33), (80, -24), (213, 141) and (-76, -101), are the same as before these changes.
+  - Wenjack Theatre's entrance (ClassFind `bridgetowenjack`, `bridgetowenjack2`, scan): five steps down across the science courtyard, brick at 5.7 m, wide steps up to a 6.28 m landing, glass doors in the corner by the hall, planter. The terrace is a real 8.1 m floor with an 8.7 m parapet and two flights. Edges and heights are in `tools/widesteps.py`; walls, doors and the terrace floor are in `wenjack.js`. The planting is a guess.
+  - Sunshade beside Environmental Sciences: two thin tiers of slats with tops at 9.9 and 9.2 m (scan), floor 6.45 m. It used to be a solid ledge 2.2 m above the floor.
+  - Chemical Sciences: nobody can get under the deck, its stairs or its ramp (one solid shaped like the deck, top 6.6 m, below anyone standing on it). `DECK_EDGE` in `chem.js` must match `_deck` in `bake_world.py`. Lawns are walkable at 7.24 m, with real planter walls by the walk.
+  - `NODES` in `tools/widesteps.py` sets single ground heights where the 4 m grid smeared a wall or steps.
 - The pond at (206, 270) is a cattail marsh in the photo and scan, so it is drawn as marsh.
 
 

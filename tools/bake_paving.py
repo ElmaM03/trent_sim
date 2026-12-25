@@ -161,6 +161,20 @@ _fo = lambda q: [(305 + .98629 * u + .16505 * v, -80 - .16505 * u + .98629 * v) 
 _m = layer(lambda D: [D.polygon(P(_fo(q), K), fill=1) for q in ([(8.4, -14.5), (17, -14.5), (17, -5.6), (8.4, -5.6)], [(-10.6, 7.4), (-3.6, 7.4), (-3.6, 9.6), (-2.2, 11), (1.5, 13), (7, 14), (18, 14), (18, 19), (-2, 18.5), (-6, 20), (-14.5, 19), (-14.5, 5.4), (-10.6, 5.4)])], K); full |= _m; hi_road |= _m
 _c = layer(lambda D: [D.polygon(P(_fo(q), K), fill=1) for q in ([(10.6, -5.6), (15.9, -5.6), (15.9, -.4), (10.6, -.4)], [(15.9, -6.6), (17.7, -6.6), (17.7, 13.6), (15.9, 13.6)], [(-4.6, -18.2), (-3.6, -18.2), (-3.6, -9.2), (-1.4, -9.2), (-1.4, -5.6), (-10.5, -5.6), (-10.5, -9.2), (-4.6, -9.2)], [(-1.2, 7.4), (11, 7.4), (11.6, 8.6), (9.5, 10), (4, 10.4), (-.8, 9.9)])], K); full |= _c; hi_road &= ~_c
 _c = layer(lambda D: [D.polygon(P(_fo([(-3.5, 7.8), (-1.3, 7.8), (-1.2, 10.2), (1, 11), (4, 12.2), (3, 13), (-1.4, 11.6), (-3.3, 10.9)]), K), fill=1)], K); full &= ~_c; hi_road &= ~_c
+# Foot of the plaza steps by the Environmental Sciences Building: concrete walks along the wall and south, brick walk to Chemical Sciences (aerial view, ClassFind photos)
+_c = layer(lambda D: D.polygon(P([(48.3, -4), (62.5, -9.5), (67, -5.5), (67, 8), (62.2, 8), (61.5, 18), (44, 18), (46, 12.5), (41, 9.2)], K), fill=1), K); full &= ~_c; hi_road &= ~_c; brick &= ~_c
+_c = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(47.6, -3.4), (53.9, -5.6), (53.1, -3), (52.6, -1.2), (52.8, .8), (53.5, 2.9), (53.3, 5), (53.9, 8), (52, 12), (41.5, 18.5), (39.5, 16.5), (47, 12.5), (51.3, 8.4), (51.1, 6.8), (50.6, 3.8), (49.6, .8), (48.7, .7), (43.2, 9.4), (40.7, 9), (45.3, 1.6)],)], K); full |= _c; hi_road &= ~_c
+_br = layer(lambda D: D.polygon(P([(53.4, 2.9), (61.8, 7.8), (63, 9.5), (66, 14), (63, 14.5), (60.5, 10.5), (59.3, 10.1), (58.1, 7.8), (53.3, 4.8)], K), fill=1), K); full |= _br; hi_road &= ~_br; brick |= _br
+# Corrections from ClassFind's photos and the aerial view. _on: paving to add, as walk (0), road (1) or brick (2)
+def _on(kind, *qs):
+    global full, hi_road, brick
+    m = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in qs], K); full |= m; hi_road = hi_road | m if kind == 1 else hi_road & ~m; brick = brick | m if kind == 2 else brick & ~m
+_red = lambda *qs: layer(lambda D: [D.polygon(P(q, K), fill=1) for q in qs], K) & full
+_m = _red([(160, 2), (186, 14), (199.5, 27), (203, 45), (206, 66), (198, 66), (196, 45), (190, 30), (175, 22), (160, 14)], [(-122, -97), (-82, -97), (-82, -28), (-88.5, -28), (-88.5, -36), (-122, -36)], [(120, -61), (147, -61), (147, -48), (124, -48), (124, -23), (119, -22)], [(146, -62), (151, -62), (151, -56), (158, -56), (158.5, -49), (154, -46), (146, -47), (139, -48), (139, -60)]); brick |= _m; hi_road &= ~_m   # brick walks: Otonabee, Champlain, Science/Wenjack courtyard
+_on(0, [(197.8, 32), (201, 34), (209.7, 32.4), (209.9, 37.8), (201, 40.2), (199, 41)], [(205, 69.5), (219, 69.5), (219.5, 83), (213, 83), (206, 74)], [(214, 86), (217.5, 86), (218.5, 107), (215, 107)])   # Otonabee's front entrance and drop-off
+_on(0, [(109.5, -14.5), (115.6, -12.4), (122.3, -6.6), (122.6, -3.4), (111, -4.4), (109.3, -8)])   # foot of the steps south-west of Wenjack
+_on(1, [(-96, 63), (-82.5, 63), (-82, 96), (-87.5, 96), (-84.5, 80)]); _on(0, [(-84, 57), (-74.6, 57), (-74.6, 73), (-78.4, 77), (-80, 84), (-82.4, 84), (-83, 66), (-88, 62)])   # bus loop by Bata
+_m = layer(lambda D: D.polygon(P([(349, -99), (355.1, -99), (357, -71), (359.6, -40), (360.5, -32), (361, -9), (364.6, 14), (366, 47), (356, 47), (352, -40)], K), fill=1), K) & ~court; full |= _m; hi_road |= _m; brick &= ~_m   # east row of parking at the DNA Building
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(3) as ex: ch = list(ex.map(sdf, [full, hi_road & full, brick]))
 out = os.environ.get('PAVE_OUT', OUT + '/paving.png'); Image.fromarray(np.dstack(ch)).save(out, optimize=True); soft, road = ch[0] > 128, ch[1] > 128
