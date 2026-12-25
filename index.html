@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Symons Campus (working title)</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  /* Placeholder page: plain on purpose until the look is chosen (DESIGN.md). */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe8f0; font: 14px/1.4 system-ui, sans-serif; color: #222; overscroll-behavior: none; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #dfe8f0; transition: opacity .6s; z-index: 2; }
+  #loading.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
+  #loading .track { width: 240px; height: 3px; background: rgb(0 0 0 / .12); overflow: hidden; }
+  #bar { height: 100%; background: #333; transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
+  #status { min-height: 1.4em; text-align: center; max-width: 320px; }
+  .hud { position: fixed; padding: 6px 10px; background: rgb(255 255 255 / .7); border-radius: 4px; pointer-events: none; }
+  #place { top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 16px; text-align: center; }
+  #place:empty { display: none; }
+  #hint { left: 12px; bottom: 40px; }
+  #credit { right: 0; bottom: 0; font-size: 11px; border-radius: 4px 0 0 0; max-width: 100vw; box-sizing: border-box; }
+  #jump, #stick { display: none; position: fixed; border-radius: 50%; }
+  #jump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 0; background: rgb(255 255 255 / .75); color: #222; font: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgb(255 255 255 / .3); pointer-events: none; }
+  #stick i { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: rgb(255 255 255 / .8); }
+  .touch #jump { display: block; } .touch #hint { display: none; }
+  .touch #credit { font-size: 10px; right: auto; left: 0; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="place" class="hud"></div>
+<div id="hint" class="hud">Click to look around · WASD to walk · Shift to run · Space to jump</div>
+<div id="credit" class="hud">© OpenStreetMap contributors</div>
+<div id="stick"><i></i></div><button id="jump">Jump</button>
+<div id="loading"><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

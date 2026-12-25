@@ -1,0 +1,292 @@
+"""OpenStreetMap + HRDEM 1 m LiDAR surfaces -> data/world.json, data/core.bin, data/outer.bin."""
+import json, os, sys, time, urllib.parse, urllib.request
+import numpy as np, rasterio
+from rasterio import features
+from rasterio.windows import from_bounds
+from scipy import ndimage as nd
+from shapely import contains_xy
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+from common import *
+sys.path.insert(0, os.path.join(ROOT, 'campus-toolkit', 'tools'))
+import fetch_campus as fc
+URL = '/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/ON-Central_East_2025-1m-%s.tif'
+os.environ.setdefault('GDAL_DISABLE_READDIR_ON_OPEN', 'EMPTY_DIR')
+
+def raster(kind, tag, xs, zs, dec):
+    """HRDEM sampled at local points; the source window is cached in data-raw."""
+    f = f'{RAW}/{tag}-{kind}.npz'; X, Z = np.meshgrid(xs, zs); px, py = to_hrdem(X, Z)
+    if not os.path.exists(f):
+        with rasterio.open(URL % kind) as s:
+            w = from_bounds(px.min() - 50, py.min() - 50, px.max() + 50, py.max() + 50, s.transform).round_offsets().round_lengths()
+            sh = (int(w.height // dec), int(w.width // dec))
+            a = s.read(1, window=w, out_shape=sh, masked=True, boundless=True).filled(np.nan).astype('f4')
+            t = s.window_transform(w); sx, sy = w.width / sh[1], w.height / sh[0]
+            np.savez_compressed(f, a=a, t=[t.a * sx, t.c, t.e * sy, t.f])
+    d = np.load(f); a, t = d['a'], d['t']; a = np.where(a < -100, np.nan, a)
+    if np.isnan(a).any(): a = a[tuple(nd.distance_transform_edt(np.isnan(a), return_distances=False, return_indices=True))]
+    return nd.map_coordinates(a, [(py - t[3]) / t[2] - .5, (px - t[1]) / t[0] - .5], order=1, mode='nearest')
+
+def osm():
+    f = RAW + '/osm.json'
+    if not os.path.exists(f):
+        s, w = unproj(X0, Z1); n, e = unproj(X1, Z0)
+        json.dump(fc.overpass(s, w, n, e), open(f, 'w'))
+    return json.load(open(f))['elements']
+
+xs, zs = np.arange(X0, X1 + 1.0), np.arange(Z0, Z1 + 1.0)
+dtm, dsm = raster('dtm', 'core', xs, zs, 1), raster('dsm', 'core', xs, zs, 1)
+y0 = float(dtm[int(-Z0), int(-X0)]); dtm -= y0; dsm -= y0; chm = dsm - dtm
+STEP, OS, PAD = 4, 32, 75
+core = nd.gaussian_filter(dtm, .8)[::STEP, ::STEP]
+ox, oz = np.arange(X0 - OS * PAD, X1 + OS * PAD + 1.0, OS), np.arange(Z0 - OS * PAD, Z1 + OS * PAD + 1.0, OS)
+odt = raster('dtm', 'outer', ox, oz, 16) - y0; oca = np.clip(raster('dsm', 'outer', ox, oz, 16) - y0 - odt, 0, 25)
+# Gzowski College: the 4 m grid turns the courtyard's retaining walls into slopes, so the ground under its terraces is lowered to the court (the terraces are decks)
+for x0, x1, z0, z1, y in ((110, 177, 87, 93, 2.35), (175, 186, 103, 125, 2.2)):
+    s = np.s_[int(np.ceil((z0 - Z0) / STEP)):int((z1 - Z0) // STEP) + 1, int(np.ceil((x0 - X0) / STEP)):int((x1 - X0) // STEP) + 1]; core[s] = np.minimum(core[s], y)
+# Environmental Sciences Building: open ground under its two raised walkways and its brick terrace, which the scan's ground model fills in
+from shapely.geometry import Point as _pt, Polygon as _pg
+for q, y in (([(71.5, -22), (74.5, -14.5), (105, -52), (119, -53), (118, -62), (97, -62)], 2.45), ([(94, -110), (102, -110), (109, -76), (101, -72)], 2.4)):
+    q = _pg(q)
+    for i in range(core.shape[0]):
+        for j in range(core.shape[1]):
+            if q.contains(_pt(X0 + j * STEP, Z0 + i * STEP)): core[i, j] = min(core[i, j], y)
+# Chemical Sciences Building: its planted deck, walks and courtyard are drawn by src/landmarks/chem.js, so the ground below drops to the level of the labs. x, z are aerial-view positions; _O moves them onto the scan
+_O = lambda q: [(x + .85, z + 1.15) for x, z in q]
+for q, y in (([(68, -5.5), (98, -5.8), (124, -3.5), (130, -1.5), (130, -5), (177.5, -5.5), (177.5, 39.4), (139.3, 39.4), (139.3, 35.4), (122, 35.4), (121, 24), (84, 24), (84, 14.5), (62, 14.5), (62, 8.5), (68, 6)], 2.45), ([(140, 11), (180, 11), (180, 24), (140, 21)], 2.2)):
+    q = _pg(_O(q))
+    for i in range(core.shape[0]):
+        for j in range(core.shape[1]):
+            if q.contains(_pt(X0 + j * STEP, Z0 + i * STEP)): core[i, j] = min(core[i, j], y)
+# Justin Chiu Stadium: the track and turf are one flat surface (FLATS) drawn by src/landmarks/stadium.js. A knee-high stone wall
+# runs along its south side, so the hidden ground behind that wall is raised to the walk's level. (u, v): metres along and behind the wall
+SO, SD, SN = (-406, 424.2), (.9265, -.3763), (.3763, .9265)
+ST = lambda u, v: (SO[0] + SD[0] * u + SN[0] * v, SO[1] + SD[1] * u + SN[1] * v)
+TRACK = [(-340, 304), (-332, 303.2), (-316, 303.8), (-313.5, 311), (-305, 333), (-297, 352), (-295.4, 358), (-296.2, 367), (-300.5, 375.5), (-306.5, 381.5), ST(98, 0), ST(1, 0), (-412, 425.6), (-419, 424.8), (-428, 420), (-436.5, 412), (-440.5, 405),
+         (-453.5, 373), (-454.7, 369), (-454, 365), (-451, 359), (-446, 351.5), (-440, 345.5), (-433, 342), (-425, 338.5)]
+HOLE = list(_pg(TRACK).buffer(-.7).union(_pg([ST(-1.5, -3), ST(100, -3), ST(100, 1.1), ST(-1.5, 1.1)])).exterior.coords)[:-1]
+FLATS = [{'y': 2.63, 'ring': [round(v, 2) for q in TRACK for v in q], 'hole': [round(v, 2) for q in HOLE for v in q]}]
+for i in range(core.shape[0]):
+    for j in range(core.shape[1]):
+        dx, dz = X0 + j * STEP - SO[0], Z0 + i * STEP - SO[1]; u, v = dx * SD[0] + dz * SD[1], dx * SN[0] + dz * SN[1]
+        if 1.5 < u < 97.5 and -6.5 < v < 3.5: core[i, j] = 3.4
+(core * 100).round().astype('<i2').tofile(OUT + '/core.bin')
+np.concatenate([(odt * 100).round().ravel(), (oca * 100).round().ravel()]).astype('<i2').tofile(OUT + '/outer.bin')
+
+E = osm(); nodes = {e['id']: proj(e['lat'], e['lon']) for e in E if e['type'] == 'node'}
+ways = {e['id']: e for e in E if e['type'] == 'way'}; BOX = box(X0, Z0, X1, Z1)
+xy = lambda w: [nodes[i] for i in w['nodes'] if i in nodes]
+def rings_of(rel):
+    ids = lambda ro: [ways[m['ref']]['nodes'] for m in rel['members'] if m['type'] == 'way' and m.get('role') in ro and m['ref'] in ways]
+    o = [[nodes[i] for i in r if i in nodes] for r in fc.stitch(ids(('outer', '')))]; i = [[nodes[i] for i in r if i in nodes] for r in fc.stitch(ids(('inner',)))]
+    if not o: return Polygon()
+    return unary_union([Polygon(r).buffer(0) for r in o]).difference(unary_union([Polygon(r).buffer(0) for r in i]))
+def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 12]
+def flat(p, tol):
+    p = p.simplify(tol); R = [list(p.exterior.coords)[:-1]] + [list(h.coords)[:-1] for h in p.interiors if Polygon(h).area > 12]
+    return [fc.flat(r if (fc.signed_area(r) > 0) == (k == 0) else r[::-1]) for k, r in enumerate(R)]
+def sl(p):
+    a, b, c, d = p.bounds; return np.s_[max(0, int(b - Z0) - 1):int(d - Z0) + 2, max(0, int(a - X0) - 1):int(c - X0) + 2]
+def within(p):
+    s = sl(p); X, Z = np.meshgrid(xs[s[1]], zs[s[0]]); return s, contains_xy(p, X, Z)
+
+blds, areas, paths, decks, foot, gone, plazas = [], [], [], [], [], [], []
+layer = lambda t: (fc.num(t.get('layer')) or 0) if not str(t.get('layer', '')).startswith('-') else 0
+def add_building(fid, p, t):
+    inn = p.buffer(-1.2); s, m = within(inn if inn.area > 10 else p); v = chm[s][m]
+    if not m.any(): return
+    L = np.linspace(0, p.exterior.length, max(8, int(p.exterior.length / 3))); q = np.array([p.exterior.interpolate(k).coords[0] for k in L])
+    base = np.median(dtm[(q[:, 1] - Z0).astype(int).clip(0, len(zs) - 1), (q[:, 0] - X0).astype(int).clip(0, len(xs) - 1)])
+    if np.median(v) < 1.8: gone.append((fid, t.get('name'), round(p.area), round(float(np.median(v)), 1))); return
+    roof = dsm[s][m] - base; lo, mid, hi = np.percentile(roof, [15, 50, 96]); rect = p.area / p.minimum_rotated_rectangle.area
+    b = {'id': fid, 'rings': flat(p, .4), 'h': round(float(mid), 1)}
+    gz, gx = np.gradient(dsm[s]); up = roof > .7 * mid; calm = (np.hypot(gz, gx)[m] < .12) & up; peak = np.median(roof[calm]) if calm.any() else mid
+    flat_roof = calm.sum() > (.2 if fid[0] == 'l' else .33) * up.sum() and peak > mid - .5   # most of it does not slope: a flat roof, even if the outline catches some ground
+    if p.area < 60 and hi > 10: b['h'] = round(float(hi), 1)   # a tower: use its top, not its middle
+    elif p.area < 500 and rect > .7 and hi - lo > 1.3 and flat_roof: b['h'] = round(float(peak), 1)
+    elif p.area < 500 and rect > .7 and hi - lo > 1.3: b.update(h=round(float(hi), 1), roof='gabled')   # measured slope, so a pitched roof
+    if fc.num(t.get('building:levels')): b['lv'] = int(fc.num(t['building:levels']))
+    if t.get('name'): b['name'] = t['name'].replace('Universty', 'University')
+    if p.area < 260: b['kind'] = 'house'
+    blds.append(b); foot.append(p)
+def add(fid, t, g):
+    if t.get('building') and t['building'] not in ('no', 'roof', 'construction', 'ruins'):
+        for k, p in enumerate(sorted(polys(g.difference(CUT).buffer(-.4).buffer(.4) if g.intersects(CUT) else g), key=lambda p: -p.area)):
+            if BOX.contains(p): add_building(fid + (f'_{k}' if k else ''), p, t)
+        return
+    k = fc.area_kind(t)
+    if k:
+        for p in polys(g.intersection(BOX)): areas.append({'k': 'marsh' if '77717289' in str(fid) else k, 'rings': flat(p, .6), **({'name': t['name']} if t.get('name') else {})})
+# raised plazas first (OSM highway areas on layer 1+): walkable platforms, cut out of the buildings they sit on
+for w in ways.values():
+    t = w.get('tags') or {}; p = xy(w)
+    if t.get('highway') and t.get('area') == 'yes' and layer(t) > 0 and len(p) > 3:
+        g = Polygon(p).buffer(0)
+        if not BOX.contains(g): continue
+        s, m = within(g.buffer(-.7) if g.buffer(-.7).area > 4 else g); v = dsm[s][m]
+        if v.size: # the median surface, nudged up where the real paving under part of it is a little higher (else grass shows through)
+            h = float(np.median(v)); plazas.append((g, round(max(h, min(h + .25, float(np.percentile(dtm[s][m], 90)) + .05)), 2)))
+def deck_line(ln, t):
+    n = max(2, int(ln.length / 2) + 1); q = np.array([ln.interpolate(i / (n - 1), normalized=True).coords[0] for i in range(n)])
+    i, j = (q[:, 1] - Z0).round().astype(int).clip(2, len(zs) - 3), (q[:, 0] - X0).round().astype(int).clip(2, len(xs) - 3)
+    y = np.array([np.percentile(dsm[a - 1:a + 2, b - 1:b + 2], 30) for a, b in zip(i, j)]); y = nd.gaussian_filter1d(nd.median_filter(y, 5, mode='nearest'), .7)
+    # beside a wall the scan catches the roof edge: a walkway that suddenly climbs there stays on the measured ground
+    near = np.array([WALLS.distance(Point(*c)) < 3.5 for c in q]); step = np.hypot(*np.diff(q, axis=0).T).mean() if n > 1 else 1
+    if t['highway'] != 'steps' and near.any() and not near.all():
+        v = nd.gaussian_filter1d(np.array([np.median(dtm[a - 1:a + 2, b - 1:b + 2]) for a, b in zip(i, j)]), 1.5, mode='nearest') + .35; lab, c = nd.label(near & (y - v > .6))
+        for r in range(1, c + 1):
+            m = nd.binary_dilation(lab == r, iterations=2)
+            if (y - v)[m].max() > 1.2 and np.abs(np.gradient(y))[m].max() / step > .2: print('walkway put back on the ground beside a wall at', q[m][0].round(), 'to', q[m][-1].round(), 'from', y[m].max().round(1), 'to', v[m].max().round(1)); y[m] = np.minimum(y, v)[m]
+    # a walkway that never rises 2 m above the ground is a paved terrace: shrubs and walls beside it made it look higher
+    if t['highway'] != 'steps':
+        v = nd.gaussian_filter1d(np.array([np.median(dtm[a - 1:a + 2, b - 1:b + 2]) for a, b in zip(i, j)]), .7, mode='nearest') + .06
+        lab, c = nd.label(y - v > 2.5)   # the scan can also catch a roof over the walkway: it jumps up a storey between two points
+        for r in range(1, c + 1):
+            m = nd.binary_dilation(lab == r, iterations=1)
+            if np.abs(np.diff(y))[m[1:] & m[:-1]].max() > 2.2: print('walkway passes under a roof at', q[m][0].round(), 'to', q[m][-1].round(), y[m].max().round(1), '->', v[m].max().round(1)); y[m] = np.minimum(y, v)[m]
+        if (y - v).max() < 2 and (y - v).max() > .5: print('walkway laid on the ground at', q[0].round(), 'to', q[-1].round(), 'was up to', (y - v).max().round(1), 'm too high'); y = np.minimum(y, v)
+    for k, (x, z) in enumerate(q):       # on a plaza the plaza decides
+        for g, h in plazas:
+            if g.buffer(.3).contains(Point(x, z)) and (k in (0, n - 1) or t['highway'] != 'steps'): y[k] = h
+    if t['highway'] == 'steps': y = np.linspace(y[0], y[-1], n)
+    return q, y
+WALLS = unary_union([Polygon(xy(w)).buffer(0) for w in ways.values() if (w.get('tags') or {}).get('building') not in (None, 'no', 'roof') and len(xy(w)) > 3])
+raised = {}
+hi_nodes = {n for w in ways.values() if (w.get('tags') or {}).get('highway') and layer(w['tags']) > 0 for n in w['nodes']}
+lifts = lambda w, t: layer(t) > 0 or (t['highway'] == 'steps' and (w['nodes'][0] in hi_nodes) != (w['nodes'][-1] in hi_nodes))  # stairs down from a raised walkway
+for w in ways.values():
+    t = w.get('tags') or {}; p = xy(w)
+    if t.get('highway') in fc.ROAD_W and t.get('area') != 'yes' and lifts(w, t) and t.get('bridge', 'no') == 'no' and len(p) > 1 and BOX.contains(LineString(p)):
+        raised[w['id']] = True; q, y = deck_line(LineString(p), t)
+        decks.append({'k': 'steps' if t['highway'] == 'steps' else 'path', 'w': 3, 'p': [round(float(v), 2) for a in zip(q[:, 0], y, q[:, 1]) for v in a]})
+# where stairs meet a walkway, the stairs start and end at the walkway's height
+flatends = [(d['p'][k], d['p'][k + 2], d['p'][k + 1]) for d in decks if d['k'] != 'steps' for k in (0, len(d['p']) - 3)]
+for d in decks:
+    if d['k'] == 'steps':
+        q = np.array(d['p']).reshape(-1, 3); ends = [q[0, 1], q[-1, 1]]
+        for e, i in ((0, 0), (1, -1)):
+            m = [h for x, z, h in flatends if np.hypot(x - q[i, 0], z - q[i, 2]) < .3]
+            if m: ends[e] = m[0]
+            elif not any(g.buffer(.3).contains(Point(q[i, 0], q[i, 2])) for g, _ in plazas):   # the foot of the stairs is on the ground
+                a, b = int(round(q[i, 2] - Z0)), int(round(q[i, 0] - X0)); ends[e] = float(np.median(dtm[a - 1:a + 2, b - 1:b + 2]))
+        q[:, 1] = np.linspace(*ends, len(q)); d['p'] = [round(float(v), 2) for v in q.ravel()]
+CUT = unary_union([g for g, _ in plazas] + [LineString(np.array(d['p']).reshape(-1, 3)[:, [0, 2]]).buffer(2) for d in decks])
+for w in ways.values():
+    t = w.get('tags'); p = xy(w)
+    if t and (w['id'] in raised or (t.get('highway') and t.get('area') == 'yes' and layer(t) > 0)): continue
+    if not t or len(p) < 2: continue
+    if t.get('highway') and t.get('area') != 'yes':
+        hw = t['highway']
+        if hw not in fc.ROAD_W: continue
+        g = LineString(p).intersection(BOX); wd = fc.num(t.get('width')) or fc.ROAD_W[hw]
+        for ln in getattr(g, 'geoms', [g]):
+            if ln.geom_type != 'LineString' or ln.length < 1: continue
+            kind = 'steps' if hw == 'steps' else 'road' if wd >= 4.5 and hw != 'pedestrian' else 'path'
+            if t.get('bridge', 'no') != 'no':
+                n = max(2, int(ln.length / 3) + 1); q = np.array([ln.interpolate(i / (n - 1), normalized=True).coords[0] for i in range(n)])
+                i, j = (q[:, 1] - Z0).round().astype(int).clip(1, len(zs) - 2), (q[:, 0] - X0).round().astype(int).clip(1, len(xs) - 2)
+                y = np.array([np.median(dsm[a - 1:a + 2, b - 1:b + 2]) for a, b in zip(i, j)]); y = nd.median_filter(y, 7, mode='nearest'); y = nd.gaussian_filter1d(y, 1)
+                ge = [np.median(dtm[a - 1:a + 2, b - 1:b + 2]) for a, b in ((i[0], j[0]), (i[-1], j[-1]))]
+                if not t.get('name') and (np.ptp(y) > 3 or y.max() > max(ge) + 5): y = np.linspace(*ge, n)   # the scan saw treetops, not the deck
+                decks.append({'k': kind, 'w': round(max(wd, 3), 1), 'p': [round(float(v), 2) for a in zip(q[:, 0], y, q[:, 1]) for v in a], **({'name': t['name']} if t.get('name') else {})})
+            else: paths.append({'k': kind, 'w': round(wd, 1), 'p': fc.flat(list(ln.simplify(.3).coords))})
+    elif len(p) > 3 and w['nodes'][0] == w['nodes'][-1]: add(f'w{w["id"]}', t, Polygon(p).buffer(0))
+for e in E:
+    if e['type'] == 'relation' and e.get('tags'): add(f'r{e["id"]}', e['tags'], rings_of(e))
+
+# buildings the scan sees but OSM lacks: the scan's own "building" points (class 6)
+f6 = RAW + '/class6.npz'
+if not os.path.exists(f6):
+    import glob, laspy
+    M = np.zeros((len(zs), len(xs)), 'u1')
+    for f in glob.glob(RAW + '/lidar-2025/*.laz'):
+        l = laspy.read(f); m = np.asarray(l.classification) == 6; X, Z = from_utm(np.asarray(l.x)[m], np.asarray(l.y)[m])
+        k = (X > X0) & (X < X1) & (Z > Z0) & (Z < Z1); M[(Z[k] - Z0).astype(int), (X[k] - X0).astype(int)] = 1
+    np.savez_compressed(f6, M=M)
+M = nd.binary_closing(np.load(f6)['M'] > 0, iterations=1); known = unary_union(foot + [CUT]).buffer(2.5)
+from affine import Affine
+extra = 0
+for g, v in features.shapes(nd.binary_opening(M, iterations=2).astype('u1'), transform=Affine(1, 0, X0, 0, 1, Z0)):
+    if not v: continue
+    p = Polygon(g['coordinates'][0]).difference(known).buffer(-1.2).buffer(1.2)
+    for q in polys(p):
+        if q.area < 40: continue
+        o = q.minimum_rotated_rectangle; q = o if q.area / o.area > .72 else q.simplify(1.5)
+        c = q.centroid; add_building(f'l{int(c.x)}_{int(c.y)}', q, {}); extra += 1
+NAMES = {'Chemical Sciences Building': (44.35821, -78.28814), 'Camp Kawartha Environment Centre': (44.35244, -78.2852), 'Archaeological Research Centre': (44.35574, -78.28609), 'Mackenzie House': (44.35483, -78.28582),
+         'Peterborough Rowing Club': (44.35257, -78.29168), 'Stan Adamson Power House': (44.35244, -78.29478), 'Nozhem First Peoples Performance Space': (44.35764, -78.28851),
+         'Benedict Gathering Space': (44.35745, -78.2881)}
+from shapely.geometry import Point
+for n, ll in NAMES.items():
+    i = min(range(len(foot)), key=lambda k: foot[k].distance(Point(*proj(*ll)))); d = foot[i].distance(Point(*proj(*ll)))
+    print(f'{n}: {blds[i]["id"]} {d:.0f} m away, h {blds[i]["h"]}, existing name {blds[i].get("name")}')
+    if d < 15 and not blds[i].get('name'): blds[i]['name'] = n
+# Lady Eaton: the south end of the "raised plaza" is really a ramp (scan: 4.85 m at x -195.8 rising to 6.2 m at x -184.5)
+from shapely.geometry import box as _box
+RAMP = [(-196.6, 4.8), (-193.5, 4.92), (-190.5, 5.27), (-187.5, 5.68), (-184.3, 6.27)]; _rx, _ry = zip(*RAMP)
+plazas = [(max(polys(g.difference(_box(-200, 43, -184.4, 52))), key=lambda q: q.area), h) if g.intersects(_box(-195, 45, -186, 48)) else (g, h) for g, h in plazas]
+for d in decks:
+    for i in range(0, len(d['p']), 3):
+        if -200 < d['p'][i] < -184.4 and 44 < d['p'][i + 2] < 49: d['p'][i + 1] = round(float(np.interp(d['p'][i], _rx, _ry)), 2)
+decks.append({'k': 'path', 'w': 5.4, 'p': [round(v, 2) for x, y in RAMP for v in (x, y, 46.3)]})
+# Gzowski College terraces, landing and stairs, measured in the raw scan; drawn by src/landmarks/gzowski.js (own)
+decks += [{'own': 1, 'k': 'path', 'w': 4.5, 'p': [107, 6.86, 90.55, 142, 6.86, 89.45, 178, 6.86, 88.2]}, {'own': 1, 'k': 'path', 'w': 6, 'p': [184, 6.88, 96.6, 173.4, 6.88, 98.6]}, {'own': 1, 'k': 'path', 'w': 7.4, 'p': [180.1, 6.88, 88, 180.1, 6.88, 98]},
+          {'own': 1, 'k': 'path', 'w': 6, 'p': [170.4, 6.86, 98.6, 165.1, 3.42, 99.1]}, {'own': 1, 'k': 'path', 'w': 10, 'p': [183.3, 6.91, 99, 185.5, 6.91, 126.6]}]
+# Science Complex: steps up to the plaza doors, drawn by src/landmarks/science.js
+decks += [{'own': 1, 'k': 'path', 'w': 3, 'p': [145, 5.72, -62.4, 144.9, 6.5, -64.3, 144.9, 6.5, -65.6]}]
+# Environmental Sciences Building: walkways and stairs measured in the raw scan, drawn by src/landmarks/enviro.js. The promenade is cut where the south walkway and the terrace replace it
+def _cut(d):
+    P = [d['p'][i:i + 3] for i in range(0, len(d['p']), 3)]
+    a, b = (next((i for i, q in enumerate(P) if math.hypot(q[0] - x, q[2] - z) < 1.2), None) for x, z in ((120.46, -56.15), (71.76, -17.43)))
+    if a is None or b is None: return [d]
+    return [{**d, 'p': [v for q in part for v in q]} for part in (P[:a + 1], P[b:])]
+decks = [e for d in decks for e in _cut(d)]
+decks += [{'own': 1, 'k': 'path', 'w': 3.7, 'p': [102.6, 6.45, -57.6, 71.2, 6.45, -15.7]}, {'own': 1, 'k': 'path', 'w': 2.6, 'p': [99.3, 6.45, -107.6, 105.5, 6.45, -78.5]},
+          {'own': 1, 'k': 'path', 'w': 4, 'p': [104.6, 2.45, -118, 101.2, 4.5, -114.8]}, {'own': 1, 'k': 'path', 'w': 2.6, 'p': [101.2, 4.5, -114.8, 100, 4.5, -112.2, 99.6, 6.45, -108]},
+          {'own': 1, 'k': 'path', 'w': 2, 'p': [57.3, 7, -26.9, 60.5, 7, -18.4]}]  # the last one is the porch floor behind the glass, so the plaza gets no railing across the doors
+plazas.append((Polygon([(120.6, -61.5), (120.6, -55), (109, -54.8), (104.6, -56.2), (102.2, -53.9), (97, -61), (104, -64)]), 6.45))
+# Chemical Sciences Building: the deck over the labs (with the courtyard cut out), courtyard floor, its stairs and the ramp replace the map's walkways
+def _keep(d):
+    if not d.get('own') and abs(d['p'][0] - 126.73) < .1 and abs(d['p'][2] - 13.2) < .1: return []
+    if not d.get('own') and abs(d['p'][-3] - 126.73) < .1 and abs(d['p'][-1] - 13.2) < .1:
+        k = next(i for i in range(0, len(d['p']), 3) if d['p'][i] > 69 and d['p'][i + 2] > -4); return [{**d, 'p': d['p'][:k + 3]}]
+    if abs(d['p'][0] - 124.9) < .1 and abs(d['p'][2] - 41.09) < .1:
+        k = next(i for i in range(0, len(d['p']), 3) if d['p'][i + 2] < -2.5); return [{**d, 'p': d['p'][k:]}]
+    return [d]
+decks = [e for d in decks for e in _keep(d)]
+_hole = [(140.2, 14), (174.5, 12.7), (174.2, 18.3), (182.3, 20.7), (183, 22.7), (174, 21.6), (146.7, 19), (140.2, 18.3)]
+_deck = [(67.9, -3.4), (70.15, -5.45), (70.5, -6), (98.9, -3.7), (123.4, -2.1), (123.4, -4), (127.9, -4.3), (130.3, -4.3), (130.3, -2), (156, -3.6), (184, -3.5), (184, 37.9), (152, 35.8), (138.2, 37.4), (138.2, 41), (126.2, 41), (122.6, 40), (124.5, 28), (125.2, 17.3), (122.8, 18), (122.6, 15.8), (120.8, 15.7), (120.8, 14.6), (108, 13.1), (95, 11.6), (83, 10.2), (66.9, 9.2)]
+own_plazas = [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
+decks += [{'own': 1, 'k': 'path', 'w': 2.6, 'p': [172.6, 2.35, 20.6, 183.4, 7.08, 22.85]}, {'own': 1, 'k': 'path', 'w': 2.3, 'p': [round(v, 2) for x, y, z in ((65.9, 2.95, 20.5), (84, 4.1, 18.75), (100, 5.4, 17), (106, 5.76, 16.95), (123.4, 7.08, 16.95)) for v in (x + .85, y, z + 1.15)]}]
+# Justin Chiu Stadium: three flights of steps in the stone wall, and the grandstand's 14 rows (a foot tread, then a bench in three lengths between two aisles)
+decks += [{'own': 1, 'k': 'path', 'w': 6, 'p': [round(q, 2) for v, y in ((-.3, 2.63), (1.4, 3.41)) for q in (ST(u, v)[0], y, ST(u, v)[1])]} for u in (19, 52.2, 85.5)]
+_G = lambda u, v: (-373 + .9285 * u + .3714 * v, 414 - .3714 * u + .9285 * v)
+_row = lambda u0, u1, v0, v1: Polygon([_G(u0, v0), _G(u1, v0), _G(u1, v1), _G(u0, v1)])
+for r in range(14):
+    v = .9 + .61 * r; y = 3.45 + .21 * r; own_plazas.append((_row(.2, 35.8, v, v + .63), round(y, 2)))
+    own_plazas += [(_row(a, b, v + .32, v + .6), round(y + .42, 2)) for a, b in ((.2, 8), (9.3, 26.6), (27.9, 35.8)) if not (a == 9.3 and r > 7)]
+for a in areas:
+    if a['k'] == 'pitch' and abs(a['rings'][0][0] + 336.6) < 1.5 and abs(a['rings'][0][1] - 304.6) < 1.5 or (a['k'] == 'pitch' and Polygon(TRACK).contains(Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).centroid) and Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).area > 9000): a['name'] = 'Justin Chiu Stadium'
+WIDE = {'Faryon Bridge': 5.5, 'Rotary Greenway Trail': 4, 'Nassau Mills Road': 11}   # measured across the LiDAR surface
+for d in decks: d['w'] = WIDE.get(d.get('name'), d['w'])
+# Mackenzie House: the porch and side-door landings, drawn by src/landmarks/mackenzie.js (own)
+_mk = lambda u0, v0, u1, v1: Polygon([(304 + .9565 * u + .2917 * v, 393 - .2917 * u + .9565 * v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
+own_plazas += [(_mk(-.6, 5.1, 1.8, 6.4), 7.72), (_mk(-.3, 6.4, 1.5, 6.75), 7.52), (_mk(5.1, 3.5, 6.65, 5.5), 7.45)]
+# Rowing Club: the real bank runs along the river wall and the foot of the docks, a little outside the map's shoreline
+_bank = Polygon([(-185, 607.9), (-195.2, 627.3), (-203.8, 644.2), (-212.8, 661.3), (-205, 668), (-172, 640), (-155, 590), (-140, 560), (-128, 536), (-140.4, 535.2), (-150.4, 552.9), (-171.2, 591), (-172.2, 592.8), (-174.5, 595.8), (-176.5, 599), (-178.8, 602.1), (-182.3, 606.1)])
+for a in areas:
+    if a['k'] == 'water' and Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).buffer(0).intersects(_bank):
+        _g = max(polys(Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).buffer(0).difference(_bank)), key=lambda q: q.area); a['rings'][0] = [round(v, 1) for q in list(_g.exterior.coords)[:-1] for v in q]
+# Rowing Club: the concrete river wall the launching dock and four finger docks, drawn by src/landmarks/rowing.js (own)
+_rw = [(-185.5, 607.7), (-195.7, 627.1), (-204.3, 644), (-213.3, 661.1)]
+own_plazas.append((LineString(_rw).buffer(-1.8, single_sided=True, cap_style=2), .97))
+for _a, _b in (((-181.5, 600.4), (-177, 603)), ((-179.6, 597), (-174.9, 599.8)), ((-177.8, 593.7), (-172.9, 596.6)), ((-175.9, 590.6), (-170.6, 593.6))): own_plazas.append((LineString([_a, _b]).buffer(.55, cap_style=2), .1))
+own_plazas.append((LineString([(-172.9, 590.2), (-152.1, 552.1), (-142.3, 534.3)]).buffer(3.2, single_sided=True, cap_style=2), .04))
+W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'plazas': [{'y': h, 'rings': flat(p, .2)} for g, h in plazas for p in polys(g)] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
+     'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
+json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+from collections import Counter
+print(len(blds), 'buildings,', extra, 'only in LiDAR,', len(paths), 'paths,', len(decks), 'bridges,', Counter(a['k'] for a in areas), 'core', core.shape, 'y0', round(y0, 2))
+print('named', [(b['name'], b['h'], b['id']) for b in blds if b.get('name')])
+print('in OSM but flat in 2025 scan', [g for g in gone if g[2] > 100 or g[1]])
+print('bridges', [(d.get('name'), d['k'], d['w'], len(d['p']) // 3, d['p'][1], max(d['p'][1::3]), d['p'][-2]) for d in decks if d.get('name')], len(raised), 'raised paths', [(round(g.area), h) for g, h in plazas])

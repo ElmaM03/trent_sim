@@ -1,0 +1,173 @@
+"""Real pavement shapes -> data/paving.png, a 0.5 m distance field the ground shader turns into crisp edges.
+Each road and path keeps its OpenStreetMap route, but both edges are measured every 1.5 m along it from LiDAR brightness
+(tools/bake_intensity.py: asphalt and brick are dark, grass is bright) and then smoothed along the way. Parking lots and
+open paving come from the brightness picture itself.
+R = distance to the edge of any pavement, G = roads and parking lots, B = brick; 128 = edge, 16 steps per metre, brighter = inside."""
+import json, sys
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
+from common import *
+R = 2; W, H = (X1 - X0) * R, (Z1 - Z0) * R; K = 2   # K: shapes are drawn K times finer, then averaged down
+I = np.load(RAW + '/intensity.npz')['a']; world = json.load(open(OUT + '/world.json')); E = json.load(open(RAW + '/osm.json'))['elements']
+d = {k: np.load(f'{RAW}/core-{k}.npz') for k in ('dtm', 'dsm')}
+xs, zs = np.meshgrid(X0 + (np.arange(W) + .5) / R, Z0 + (np.arange(H) + .5) / R); px, py = to_hrdem(xs, zs)
+s = {k: nd.map_coordinates(np.nan_to_num(v['a'], nan=200), [(py - v['t'][3]) / v['t'][2] - .5, (px - v['t'][1]) / v['t'][0] - .5], order=1) for k, v in d.items()}
+tall = s['dsm'] - s['dtm'] > 2.2
+nodes = {e['id']: proj(e['lat'], e['lon']) for e in E if e['type'] == 'node'}
+P = lambda p, k=1: [((x - X0) * R * k, (z - Z0) * R * k) for x, z in p]
+def layer(draw, k=1):
+    im = Image.new('L', (W * k, H * k)); draw(ImageDraw.Draw(im)); return np.array(im) > 0
+def stroke(D, p, w, k=1):
+    q = P(p, k); D.line(q, fill=1, width=max(1, round(w * R * k)), joint='curve')
+    for x, y in (q[0], q[-1]): r = w * R * k / 2; D.ellipse([x - r, y - r, x + r, y + r], fill=1)
+pts = lambda f: list(zip(f[::2], f[1::2]))
+roads = [p for p in world['paths'] if p['k'] == 'road']; walks = [p for p in world['paths'] if p['k'] != 'road']
+def fill(k):
+    def f(D):
+        for a in world['areas']:
+            if a['k'] == k:
+                D.polygon(P(pts(a['rings'][0])), fill=1)
+                for h in a['rings'][1:]: D.polygon(P(pts(h)), fill=0)
+    return f
+water = layer(fill('water')); lots = layer(fill('paving')); bld = layer(lambda D: [D.polygon(P(pts(b['rings'][0])), fill=1) for b in world['buildings']])
+rl = layer(lambda D: [stroke(D, pts(p['p']), 1) for p in roads]); wl = layer(lambda D: [stroke(D, pts(p['p']), .6) for p in walks])
+dist = lambda m: nd.distance_transform_edt(~m) / R
+dr, dw, dl = dist(rl), dist(wl), dist(lots)
+
+# 1. dark = pavement. The threshold sits between the grass and asphalt peaks.
+known = np.isfinite(I); f = np.where(known, I, 0).astype('f4'); wt = np.maximum(nd.gaussian_filter(known.astype('f4'), .9), 1e-3)
+sm = nd.gaussian_filter(f, .9) / wt; known2 = (wt > .12) & ~tall
+a, b = np.median(I[known & (dr < 2) & ~tall]), np.median(I[known & (dr > 12) & (dw > 6) & (dl > 4) & ~tall & ~water & (np.minimum(dr, dw) < 40)])
+T = a + (b - a) * float(os.environ.get('PAVE_T', .35)); dark = known2 & (sm < T) & ~water
+
+# 2. roads and paths: walk each line and measure how far the pavement reaches on both sides
+def strip(p, road):
+    q = np.array(pts(p['p'])); L = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+    if L[-1] < 1: return None
+    t = np.linspace(0, L[-1], max(3, int(L[-1] / 1.5) + 1)); c = np.c_[np.interp(t, L, q[:, 0]), np.interp(t, L, q[:, 1])]
+    c = np.c_[nd.gaussian_filter1d(c[:, 0], 1.2, mode='nearest'), nd.gaussian_filter1d(c[:, 1], 1.2, mode='nearest')]; c[0], c[-1] = q[0], q[-1]   # round off corners
+    g = np.gradient(c, axis=0); g /= np.maximum(np.hypot(*g.T), 1e-6)[:, None]; n = np.c_[-g[:, 1], g[:, 0]]
+    half = p['w'] / 2; lo, hi = (1.8, 6.5) if road else (.7, 2.6); cap = hi + (1.5 if road else 3.2); o = np.arange(-cap, cap + .01, .25)
+    j = ((c[:, None, 0] + n[:, None, 0] * o - X0) * R).astype(int).clip(0, W - 1); i = ((c[:, None, 1] + n[:, None, 1] * o - Z0) * R).astype(int).clip(0, H - 1)
+    # brightness across the way, averaged ~10 m along it; the edge is halfway between this pavement and the ground beside it
+    N = known2[i, j].astype('f4'); den = nd.gaussian_filter1d(N, 3, axis=0, mode='nearest'); V = nd.gaussian_filter1d(np.where(N > 0, sm[i, j], 0), 3, axis=0, mode='nearest') / np.maximum(den, 1e-3)
+    m = len(o) // 2; E2 = np.full((len(c), 2), np.nan); k0 = 10 if road else 14   # the map line may sit up to 3 m off the real path
+    for r in range(len(c)):
+        ok = den[r] > .25; mid = np.arange(m - k0, m + k0 + 1); mid = mid[ok[mid]]
+        if len(mid) < 5: continue
+        v = V[r]; core = mid[np.argmin(v[mid] + 60 * np.abs(o[mid]) ** 2 * (0 if road else 1))]
+        for e, step in ((0, -1), (1, 1)):
+            side = np.arange(core, m + step * m + step, step); side = side[(side >= 0) & (side < len(o))]; side = side[ok[side]]
+            if len(side) < 6: continue
+            top = v[side].max()
+            if top - v[core] < 2600: continue                    # no clear edge on this side (another road, a wall, a tree)
+            x = side[np.argmax(v[side] > (top + v[core]) / 2)]; E2[r, e] = o[x] - step * .12
+    w = E2[:, 1] - E2[:, 0]; w = w[np.isfinite(w) & (w > lo) & (w < hi * 2)]; typ = float(np.median(w)) if len(w) > 4 else np.clip(2 * half, 2 * lo, 2 * hi)
+    both = np.isfinite(E2).all(1) & (np.abs(E2[:, 1] - E2[:, 0] - typ) < max(1, typ * .35)); mid = np.where(both, E2.mean(1), np.nan)
+    if both.sum() > 2: x = np.arange(len(c)); mid = np.interp(x, x[both], nd.median_filter(mid[both], min(7, both.sum() // 2 * 2 - 1), mode='nearest'))
+    else: mid = np.zeros(len(c))
+    out = []
+    for e, sgn in ((E2[:, 0], -1), (E2[:, 1], 1)):
+        other = E2[:, 1 if sgn < 0 else 0]; e = np.where(np.isfinite(e), e, np.where(np.isfinite(other), other + sgn * typ, mid + sgn * typ / 2)); e = np.where(np.abs(e - mid - sgn * typ / 2) > max(1, typ * .25), mid + sgn * typ / 2, e)      # junctions and driveways: keep the usual width
+        k = min(len(e) // 2 * 2 - 1, 15); e = nd.median_filter(e, max(1, k), mode='nearest'); out.append(nd.gaussian_filter1d(e, 3, mode='nearest'))
+    l, r = c + n * out[0][:, None], c + n * out[1][:, None]
+    return l, r, typ, len(w) / len(c)
+def paint(items, k):
+    def f(D):
+        for l, r, typ, _ in items:
+            for a in range(len(l) - 1): D.polygon(P([l[a], l[a + 1], r[a + 1], r[a]], k), fill=1)
+            for a in range(len(l)):
+                (x, y), = P([(l[a] + r[a]) / 2], k); q = np.hypot(*(r[a] - l[a])) / 2 * R * k; D.ellipse([x - q, y - q, x + q, y + q], fill=1)
+    return f
+rs = [x for x in (strip(p, True) for p in roads) if x]; ws = [x for x in (strip(p, False) for p in walks) if x]
+road2, walk2 = layer(paint(rs, K), K), layer(paint(ws, K), K); dn = lambda m: m.reshape(H, K, W, K).mean((1, 3)) > .5
+print('roads', len(rs), 'typical width', round(float(np.median([x[2] for x in rs])), 1), '| paths', len(ws), 'typical width', round(float(np.median([x[2] for x in ws])), 1), '| share of points with both edges seen', round(float(np.average([x[3] for x in rs + ws], weights=[len(x[0]) for x in rs + ws])), 2))
+R1, W1 = dn(road2), dn(walk2); lines = R1 | W1
+
+# 3. parking lots and open paving: broad dark areas that the lines do not explain
+cars = nd.binary_closing(dark, iterations=5) & ((dl < 1.5) | (dr < 8)) & ~water; area = dark | cars | (lots & (nd.binary_dilation(~known2, iterations=3)))
+area = nd.binary_fill_holes(area) & (dl < 1) | area; rest = area & ~nd.binary_dilation(lines, iterations=2)
+disk = lambda r: np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r + .3
+big = nd.binary_opening(rest, disk(4)); lab, n = nd.label(big); size = nd.sum(big, lab, range(1, n + 1)); ok = np.zeros(n + 1, bool)
+for i, o in enumerate(nd.find_objects(lab), 1): m = lab[o] == i; ok[i] = size[i - 1] > 120 and (dl[o][m].min() < 2 or (dr[o][m].min() < 6 and size[i - 1] > 400) or (dw[o][m].min() < 4 and size[i - 1] > 130)) and np.median(np.minimum(np.minimum(dr[o][m], dw[o][m] + 4), dl[o][m] + 2)) < 16
+big = ok[lab]; big = nd.binary_dilation(big, disk(3)) & (area | lines)                         # reach back to the road beside it
+# mapped parking lots have straight edges, so use those, minus the grass islands the scan sees inside them
+square = {e['id'] for e in E if e['type'] == 'way' and (e.get('tags') or {}).get('highway') == 'pedestrian' and e['tags'].get('area') == 'yes'}   # pale concrete terraces look as bright as grass, so trust the map there
+terrace = layer(lambda D: [D.polygon(P([nodes[i] for i in e['nodes'] if i in nodes]), fill=1) for e in E if e['id'] in square])
+islands = nd.binary_opening(known2 & (sm > a + (b - a) * .6) & lots, disk(3)); big = (big & ~((dl > 0) & (dl < 4))) | (lots & ~islands) | (terrace & lots)
+big = nd.gaussian_filter((big & ~water).astype('f4'), 2) > .5
+# 4. walkways the map misses: thin, dark, clearly seen, and joined to pavement or a building
+rest = nd.binary_opening(dark & ~nd.binary_dilation(lines | big, iterations=3) & ~nd.binary_dilation(tall, iterations=6), iterations=1)
+thin = rest & ~nd.binary_dilation(nd.binary_opening(rest, iterations=5), iterations=6); lab, n = nd.label(thin, np.ones((3, 3)))
+touch = set(np.unique(lab[nd.binary_dilation(lines | big | bld, iterations=5)]).tolist()); size = nd.sum(thin, lab, range(1, n + 1)); keep = []
+for i, o in enumerate(nd.find_objects(lab), 1):
+    L = np.hypot(o[0].stop - o[0].start, o[1].stop - o[1].start)
+    if i in touch and L > 24 and size[i - 1] / L < 9 and size[i - 1] / L > 2.4: keep.append(i)
+beside = np.array([i for i in keep if np.median(dr[lab == i]) < 11 and np.median(dw[lab == i]) > 4] or [-1])   # lay-bys and paved shoulders belong to the road
+extra = nd.gaussian_filter(nd.binary_closing(np.isin(lab, np.setdiff1d(keep, beside)), iterations=4).astype('f4'), 1.6) > .42
+big |= nd.gaussian_filter(nd.binary_closing(np.isin(lab, beside) | (R1 & (dr < 8)), disk(5)).astype('f4'), 1.6) > .5
+
+# 5. distance fields, drawn finer so edges have no steps
+up = lambda m: np.kron(m, np.ones((K, K), bool)); hi_road = road2 | up(big)
+full = hi_road | walk2 | up(extra); w2 = up(water); full &= ~w2
+hole, n = nd.label(~full); sz = np.bincount(hole.ravel()); full |= (sz < 40 * (R * K) ** 2 / 4)[hole]    # no slivers of grass between road and path
+only_walk = walk2 & ~road2; hi_road = (hi_road & ~(only_walk & ~up(big))) | (full & ~walk2 & ~up(extra))
+def sdf(m):
+    v = (nd.distance_transform_edt(m) - nd.distance_transform_edt(~m)) / (R * K); v = np.clip(v, -8, 8).reshape(H, K, W, K).mean((1, 3)); return np.clip(128 + 16 * nd.gaussian_filter(v, .8), 0, 255).astype('u1')
+bw = [e for e in E if e['type'] == 'way' and e.get('tags', {}).get('surface') in ('paving_stones', 'bricks', 'sett') and e['tags'].get('highway')]
+brick = layer(lambda D: [stroke(D, [nodes[i] for i in e['nodes'] if i in nodes], 5, K) for e in bw], K) & walk2 & ~road2
+# the plaza between the Science Complex and Wenjack is for walking, not driving; its east part is brick (aerial view)
+plaza = layer(lambda D: D.polygon(P([(120, -61), (131, -61), (143, -67), (147, -67), (151, -62), (152, -55), (157.5, -49), (151.5, -49.5), (142, -36), (143, -30), (139, -26), (126, -23), (121, -22), (119.5, -40)], K), fill=1), K)
+full |= plaza; hi_road &= ~plaza; brick |= layer(lambda D: D.polygon(P([(139.3, -61), (143, -67), (147, -67), (151.5, -62), (151, -55.5), (157.5, -49), (151, -50.5), (141, -51)], K), fill=1), K)
+# concrete forecourts of the DNA and Life & Health Sciences Buildings, beside the parking lot (aerial view)
+court = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(359.8, -30.8), (362, -30.8), (364, -25.8), (368.5, -20.6), (372.5, -25.4), (377, -26), (378.4, -16), (369, -12), (365, -5), (364.5, 0.6), (362.6, 0.6), (361.4, -20)], [(342, -150), (344.2, -150), (347.4, -138), (358.6, -141), (362, -125), (352.6, -126), (349.9, -121), (349.6, -116), (347.8, -116.4)])], K)
+# concrete forecourt at the foot of the Environmental Sciences Building's north stairs (aerial view)
+court |= layer(lambda D: D.polygon(P([(100.5, -121.3), (113, -125.5), (118, -121), (116.5, -112), (117, -105), (112.5, -104.8), (110.3, -107.5), (109, -112), (105.5, -115.8)], K), fill=1), K)
+# Chemical Sciences Building: concrete strip below the west retaining wall, brick terrace and walk along the south side (aerial view)
+court |= layer(lambda D: D.polygon(P([(121.3, 24.4), (125.2, 24.4), (125.2, 29), (123.4, 41), (121.6, 42)], K), fill=1), K)
+_br = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(62, 9), (66, 14), (85, 17), (86, 20), (67, 24.4), (63, 14)], [(67, 21.5), (100.5, 20.5), (102.5, 23.6), (124, 21.5), (125, 24), (102, 25.8), (99.5, 22), (67, 24.4)])], K)
+full |= _br; hi_road &= ~_br; brick |= _br
+full |= court; hi_road &= ~court
+# Justin Chiu Stadium: the asphalt walk between the stone edge and the grandstand (aerial view); u along the wall, v behind it
+_w = lambda u, v: (-406 + .9265 * u + .3763 * v, 424.2 - .3763 * u + .9265 * v)
+walk = layer(lambda D: D.polygon(P([_w(*q) for q in ((33.5, 1.1), (102.5, 1.1), (109, 2.2), (108, 4.8), (100, 4.4), (74, 4.7), (71.5, 7.5), (34.5, 7.5))], K), fill=1), K); full |= walk; hi_road |= walk
+# Alumni House: brick courtyard, terrace and walk to Champlain College; concrete forecourt, sidewalk and garden path (aerial view)
+_c = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(-114.4, -125.6), (-111, -125.6), (-111, -99.6), (-99, -99.6), (-99, -90), (-114.4, -90)], [(-96.5, -114), (-87.6, -114), (-79.5, -124), (-77.8, -122.6), (-86.6, -111.9), (-96.5, -112.9)])], K)
+_br = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(-108.4, -143.8), (-101.2, -143.8), (-101.2, -131.6), (-110.3, -131.6), (-110.3, -134.2), (-108.4, -134.2)], [(-102, -134.4), (-90, -134.4), (-90, -126), (-102, -126)], [(-99.6, -114), (-97.8, -114), (-97.8, -100), (-102.3, -100), (-102.3, -107.2), (-99.6, -107.2)])], K)
+full |= _c | _br; hi_road &= ~(_c | _br); brick |= _br
+# Mackenzie House: asphalt walk from the parking lot to both front doors (aerial view)
+_m = layer(lambda D: D.polygon(P([(305.1, 416), (307.9, 416), (308.1, 404.5), (309.4, 401), (311.9, 397.6), (312.4, 395.6), (310.4, 394.6), (309.2, 397.6), (306.6, 398.4), (304.6, 398.8), (305, 404)], K), fill=1), K); full |= _m; hi_road |= _m
+# Child Care Centre: concrete walks to the entrance, patios and the bare play yards (aerial view)
+_c = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in (
+    [(-336, 237.5), (-328.5, 234.2), (-325.5, 233.8), (-314.2, 231.6), (-313.4, 233.3), (-321.8, 235.4), (-323, 237.5), (-322.6, 239.5), (-320.8, 241.1), (-312, 244.3), (-313.6, 246.6), (-326.2, 241.8), (-329, 241), (-334, 239.5)],
+    [(-336, 214), (-338, 217), (-335.5, 219), (-329.5, 219.5), (-321, 221.5), (-318.7, 216), (-320.5, 212), (-323.5, 210), (-331, 207.5), (-331.5, 211)],
+    [(-361, 221), (-353, 218), (-351, 223.5), (-358, 226), (-354.8, 236.5), (-360.3, 238), (-359.5, 236.2), (-356.6, 235)],
+    [(-376, 238), (-369, 234), (-365, 237.5), (-367, 242), (-375, 242.5)])], K); full |= _c; hi_road &= ~_c
+# Camp Kawartha Environment Centre: gravel drive from Pioneer Road, turning circle round the garden, flagstones to the porch (aerial view)
+_c = layer(lambda D: [D.polygon(P([(328, 555.5), (339.5, 552.5), (340.5, 560), (342.8, 570), (346, 580), (351.5, 593), (355, 607), (359, 618), (361, 624), (362.3, 632), (360.8, 638), (358, 643), (353.5, 645.5), (347, 648.5), (342.5, 652), (341.5, 655), (336, 651), (332, 647), (327, 641), (325.7, 636), (325.7, 630), (328, 625), (334, 621.5), (333.5, 613.5), (343, 611.5), (348, 608.5), (348, 604), (344.5, 595), (341, 583), (337, 571), (334, 563), (331, 558)], K), fill=1),
+    D.polygon(P([(346 + 8.2 * np.cos(t), 632.3 + 8.4 * np.sin(t)) for t in np.linspace(0, 6.2832, 40)], K), fill=0),
+    D.polygon(P([(352.6, 646), (357, 643), (359, 651), (354.9, 652)], K), fill=1), D.polygon(P([(361.5 + 2.1 * np.cos(t), 645.6 + 2.2 * np.sin(t)) for t in np.linspace(0, 6.2832, 24)], K), fill=1)], K); full |= _c; hi_road &= ~_c
+# Rowing Club: asphalt apron and walk on the north side, gravel track and parking lot (aerial view)
+_c = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(-168.3, 590), (-166, 588), (-164, 588.5), (-165, 600), (-164.5, 612), (-162, 615), (-155, 613), (-153, 617), (-172, 622.5), (-171, 612), (-169.5, 602), (-169.5, 592)],
+    [(-171, 659), (-170, 657), (-138, 648), (-134.5, 651), (-132.5, 660), (-129, 670), (-127, 682), (-125.5, 690), (-119, 694.5), (-120, 702), (-137, 702), (-146, 694), (-157.5, 681.5), (-164, 670), (-168, 662)])], K); full |= _c; hi_road &= ~_c
+_m = layer(lambda D: [D.polygon(P(q, K), fill=1) for q in ([(-180, 625.8), (-177.8, 624), (-153.8, 616.4), (-157.5, 601), (-160.5, 591), (-164, 588.3), (-167.5, 589.5), (-149.6, 556.6), (-150, 555.4), (-147.1, 555), (-148.5, 560), (-159.6, 579.2), (-160.4, 583.3), (-157.9, 589.2), (-154.6, 601), (-151, 615), (-148.8, 624.8), (-147, 628), (-177, 637.5)],)], K); full |= _m; hi_road |= _m
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(3) as ex: ch = list(ex.map(sdf, [full, hi_road & full, brick]))
+out = os.environ.get('PAVE_OUT', OUT + '/paving.png'); Image.fromarray(np.dstack(ch)).save(out, optimize=True); soft, road = ch[0] > 128, ch[1] > 128
+print('paved ha', round(soft.sum() / R / R / 1e4, 1), '| walkways added', len(keep), '| png KB', os.path.getsize(out) // 1024)
+if len(sys.argv) > 1:   # check against Trent's paved-surface survey (used for checking only: it states no licence)
+    im = Image.new('L', (W, H)); D = ImageDraw.Draw(im); U = Image.new('L', (W, H)); DU = ImageDraw.Draw(U)
+    for g in json.load(open(sys.argv[1]))['features']:
+        G = g['geometry']; q = DU if g['properties'].get('Elevated') else D
+        for poly in ([] if not G else G['coordinates'] if G['type'] == 'MultiPolygon' else [G['coordinates']]):
+            q.polygon(P([proj(c[1], c[0]) for c in poly[0]]), fill=1)
+            for h in poly[1:]: q.polygon(P([proj(c[1], c[0]) for c in h]), fill=0)
+    t = np.array(im) > 0; old = layer(lambda D: [stroke(D, pts(p['p']), p['w']) for p in roads + walks]) | lots
+    plaza = layer(lambda D: [D.polygon(P(pts(q['rings'][0])), fill=1) for q in world['plazas']]) | (np.array(U) > 0)
+    zone = nd.binary_dilation(t, iterations=30) & ~bld & ~tall & ~plaza & (xs > -300) & (xs < 520) & (zs > -200) & (zs < 640)
+    for n, m in (('before', old), ('now', soft)):
+        td, md = nd.binary_dilation(t, iterations=2), nd.binary_dilation(m, iterations=2)
+        print(n, 'overlap', round((m & t & zone).sum() / ((m | t) & zone).sum(), 3), '| survey pavement found', round((t & md & zone).sum() / (t & zone).sum(), 3), '| of mine that is real', round((m & td & zone).sum() / (m & zone).sum(), 3))
+    v = np.full((H, W, 3), 255, 'u1'); v[t] = (255, 235, 120); v[soft] = (170, 170, 180); v[road & soft] = (90, 90, 100); v[soft & ~t] = (220, 60, 60); v[t & ~soft] = (60, 120, 255); v[plaza] = (240, 215, 200); v[(ch[2] > 128)] = (190, 100, 70); v[bld] = (225, 215, 205); v[water] = (170, 210, 235)
+    Image.fromarray(v[int((-160 - Z0) * R):int((330 - Z0) * R), int((-260 - X0) * R):int((400 - X0) * R)]).resize((1980, 1470)).save(sys.argv[2])

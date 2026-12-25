@@ -1,0 +1,4 @@
+data-raw/
+.snaps/
+.DS_Store
+__pycache__/

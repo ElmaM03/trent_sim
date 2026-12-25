@@ -1,0 +1,157 @@
+# Trent campus: design plan
+
+Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student Centre, the Athletics Centre, Wenjack Theatre (all of Tier 1), Otonabee, Champlain, Lady Eaton and Peter Gzowski Colleges (with the Nozhem theatre and Benedict Gathering Space), the Science Complex, and the DNA and Life & Health Sciences Buildings (all of Tier 2), the Environmental Sciences Building the Chemical Sciences Building and Justin Chiu Stadium (all of Tier 3) , Alumni House, Mackenzie House, the Child Care Centre, the Camp Kawartha Environment Centre and the Peterborough Rowing Club modelled, other buildings still plain blocks. Items marked **OPEN** need an answer from Elma first.
+
+## The brief
+- **Campus:** Trent University, Symons Campus, Peterborough, Ontario
+- **Look and feel (Elma's words):** "cozy but accurate"
+  - Midday, autumn, Breath of the Wild-style shading. See "Look" below.
+- **What the player does (Elma's words):** "Walk, run and jump around"
+- **Something only Trent has:** **OPEN** (optional)
+- **Phones:** yes, touch controls and lighter graphics from the start
+- **Host:** Netlify, as a static site (Elma's suggestion)
+- **Name:** **OPEN.** It should have its own name and be clearly unofficial.
+
+## Area (confirmed by Elma)
+- Walkable box: south 44.3493, west -78.3052, north 44.3638, east -78.2800 (about 2.0 x 1.6 km)
+- Origin (0, 0, 0): west end of the Faryon Bridge, 44.35835, -78.2897. +x east, +z south, metres, 1:1.
+- Land outside the box is distant scenery only.
+- Map: `docs/proposed-area.png` (blue = walkable, pink = Trent's 2021 land boundary)
+
+## Buildings
+Positions come from Trent's public building layer and were checked against 2025 LiDAR.
+
+| Tier | Places | Treatment |
+|---|---|---|
+| 1 | Student Centre, Bata Library, Athletics Centre, Wenjack Theatre | Hand-modelled first |
+| 2 | Otonabee, Champlain, Gzowski (Enwayaang), Lady Eaton, Science Complex, DNA Building and Life & Health Sciences | Hand-modelled |
+| 3 | Environmental Science, Chemical Sciences, Faryon Bridge, Justin Chiu Stadium, Nozhem, Benedict Gathering Space | Hand-modelled |
+| 4 | Alumni House, Child Care, Camp Kawartha Environment Centre, Rowing Club, Archaeological Research Centre, Crime Scene Facility, Mackenzie House, Power House | Measured shape, simpler detail |
+
+- Faryon Bridge moves up to the first batch: it is how the player crosses the river.
+- **OPEN:** the Crime Scene House (44.36156, -78.2837) is flat ground in the April 2025 LiDAR, so it is left out for now.
+- **To model by hand:** the Power House. It sits on the dam and the scan has almost no roof points for it, so it is missing.
+
+## Data
+| What | Source | Terms |
+|---|---|---|
+| Ground and surface height, 1 m | NRCan HRDEM, Ontario Central East 2025 | Open Government Licence - Canada (confirm wording before launch) |
+| Raw LiDAR points, ~13 pulses/m2, leaf-off | Ontario Central East 2025, on NRCan's public server | same |
+| Paths, roads, land cover, names | OpenStreetMap | ODbL, visible credit required |
+| Building names, footprints | Trent MaDGIC ArcGIS layers (public) | **No licence stated.** Used for checking only until Trent says yes |
+
+### Accuracy measured so far
+- Trent footprints vs LiDAR: no overall shift; 82% of 44 buildings within 1 m.
+- OSM footprints vs LiDAR: no overall shift; 76% of 101 buildings within 1 m.
+- Draft trees from the raw points: 22,615 in the walkable box, 2.5 m and taller (`data-raw/trees-draft.csv`).
+  Power lines, bridge and building edges are filtered out. Not checked against photos: some crowns are probably
+  split or merged, a few poles may remain, and LiDAR does not give species.
+- Raw files: `data-raw/lidar-2025/` (six tiles, 650 MB). Never deploy this folder.
+- The raw points do not label trees. Class 1 (unclassified) holds trees, poles and wires together.
+- Coordinates: convert the raw tiles with **EPSG:2958**, not 26917. The wrong one shifts everything about 1 m.
+
+## Rules
+- Real first, then cozy: never move or resize a real thing for looks. Cozy comes from light, colour and detail.
+- Budgets: about 10 ms per frame on a laptop, at most 20k triangles and 3 draw calls per landmark.
+- Photos are reference only. No imported third-party models, no official logo or seal.
+
+## Run it
+`python3 tools/serve.py 5391`, then open http://localhost:5391/
+
+## Rebuild the data
+`uv run --with rasterio,numpy,scipy,pyproj,shapely,laspy,lazrs,affine tools/bake_trees.py` (then the same for `bake_world.py`).
+
+## First version: measured
+- Data the game loads: under 1 MB before compression. World: 388 building pieces, about 22,800 trees.
+- Frame time in the desktop browser pane: usually 2-3 ms, two readings near 8 ms. Not yet tested on a real phone.
+- Automated walks pass: bridge to Bata's riverside path and back, plaza to Champlain and back, bridge to the east bank.
+
+## Known gaps
+- Buildings without a landmark model are plain blocks with one roof height and made-up windows.
+- Evergreen or leafy is a guess from how much laser light passed through each tree. Species are unknown.
+- Grass and fields are mostly one colour: the map has little detail there.
+- three.js loads from unpkg.com. Bundle it before launch.
+
+## Look (chosen by the user, their words)
+> "mid day, autumn. can you do shading like legend of zelda breath of the wild?" and earlier: "cozy but accurate"
+
+- Reading: mid-October around noon. Cel shading (lit or shade with a tight edge), cool blue shade, warm sun, hazy horizon,
+  swaying grass, bright leaf colours. The technique is inspired by that game; no Nintendo characters, art or names.
+- All colours and light live in `src/look.js`. Shadows `src/shadow.js`, grass `src/grass.js`, walker `src/character.js`.
+- Leaf colours are a plausible mix: species are unknown.
+
+## Paths and roads: how they are placed
+- Cause of the first version's errors: every path was one fixed width along a hand-drawn map line, up to ~3 m off.
+- Now `tools/bake_intensity.py` maps LiDAR brightness (pavement dark, grass bright), and `tools/bake_paving.py` measures both
+  edges of every path from it. Output: `data/paving.png`. Run after `bake_world.py`.
+- Central campus against Trent's own paving survey (checking only, no licence stated): overlap 62% -> 71%,
+  survey pavement found 80% -> 90%, share of ours that is real 93% -> 91%.
+- About half of the edge points are seen on both sides; the rest (trees, walls, junctions) use the usual width of that path.
+- Walk test: 78 of 80 longer paths can be walked end to end. Blocked at (-162, 40) and (213, 141), next to buildings.
+- The pond at (206, 270) is a cattail marsh in the photo and scan, so it is drawn as marsh.
+
+
+## Landmarks modelled
+Code: `src/landmarks/` (`kit.js` holds shared shapes). About 132,000 triangles and 40 draw calls in total. Photos were viewed as reference only, none are in the project.
+
+| Landmark | Measured | From photos and drawings | Inferred |
+|---|---|---|---|
+| Faryon Bridge | deck line and height (LiDAR) | leg shape, steel panels, curved lamps (Trent heritage site); 182 ft span | leg thickness, exact footing and lamp spots |
+| Bata Library | outline, roof 17.6 m, tower 25 m, skylight slope (LiDAR) | eight corners, window bands, eaves, fins (OAA plan, section and river photo; Trent archive plaza photo) | west side details, window spacing, door positions |
+| University Court | walkway and wedge heights (LiDAR) | fins under the walkway (Trent archive plaza photo) | fin spacing; you cannot walk on top yet |
+| Student Centre | outline, two roof levels (LiDAR) | folded concrete, glass, balcony (architects' elevations, ArchDaily photos) | mullion spacing; outside stair at the east end left out |
+| Athletics Centre | Outline (OSM), roof levels (LiDAR) | Copper box, glass lobby and loft, tan block walls, canopy, rowing wing, roof plant (Tom Arban photos and architects' sections, ArchDaily 117443, 2010) | North and east walls, small windows, exact mullion spacing |
+| Wenjack Theatre | Outline (OSM), roof heights and folds (LiDAR, aerial view) | Foyer roof, eaves, glass, louvred vent tower and board-marked concrete (1969 photo, taken when the foyer was new with the Chemistry Building; roof is grey metal today, not shingle) | The hall behind the foyer: walls, piers, windows, doors |
+| Otonabee College | Outlines (OSM), roof slopes, dormers, storeys (LiDAR), skylights and roof colours (aerial view) | Residences' back: red roof, block piers, low windows, red doors, ribbed dormers. Hall's east side: pale base, terrace, cedar and glass (1970s photo). Hall's low glazed west side (patio photo). Architect's words on block and cedar | Residences' three-storey west face, the Link's middle heights (trees hide it), end walls, tall block's windows |
+| Champlain College (two quads, Bell Tower, pergola, Great Hall) | Every wall step and roof level, tower slab heights, pergola line, buttress and roof-light spacing (raw LiDAR points; the map outline is about 1 m too far west) | Window stacks on pale sills, slit windows, tower ledges, pergola piers and struts, hall buttresses and folded roof | Exact window counts, quad entrances, hall's west side windows and plaza doors, link building north of the hall |
+| Lady Eaton College (two wings, commons, covered walkways, entrance bridge) | Wing outlines, all roof heights, clerestory, skylight positions, covered walkway routes and heights, entrance ramp (raw LiDAR points; commons outline from the map) | Vertical board-marked concrete, stacked windows at the zigzags, tall slit window, dark glass under a pale fascia, slanted bridge parapets on green brackets, globe lamps | Exact window counts, east side windows, walkway pier spacing, canopy posts. **No drum-shaped lecture hall found** in the scan, aerial view, photos or college history: OPEN, ask Elma which building was meant |
+| Peter Gzowski College / Enwayaang, Nozhem theatre, Benedict Gathering Space | Both slabs, penthouse, low wings, terraces, landing, stairs, retaining walls, theatre roof slope, steel fin lines and heights (raw LiDAR points) | Yellow walls with scattered windows (courtyard sides, row by row), dark ends and trim, glass band, balconies, glass lounge, end stairs, rusting steel fins, white ribbed theatre | Road-side windows, low wing fronts, theatre doors (not found, left out), glass behind the terraces |
+| Science Complex | Block plan, roof levels, flue towers, sloped white 1992 roof (raw LiDAR points, aerial view); brick plaza (aerial view) | Plaza doors, steps and hood, stacked corner windows, stair and flue tower, upright board marks (one recent photo, three from 1968-69) | North and east windows, glass stair hall, glazed end of the 1992 part, service yard details |
+| DNA Building, Life & Health Sciences Building, research greenhouse | Outlines (map), roof levels, main roof plant, stacks, greenhouse roof shape (raw LiDAR points, aerial view) | Pale metal panels over dark block, window bands, both west entrances, glass entrance hall, louvred roof screens, lattice stack, glass greenhouse (Trent Heritage, Stephenson Engineering and D.M. Wills photos) | East and north sides, loading bay, exact pane counts, duct routes, bench and bike rack positions |
+| Environmental Sciences Building, garden glasshouse | Wings, stepped eaves, drum, leaning cone, exhaust stacks, triangular roof, beam, chimney, both raised walkways and the north stairs (raw LiDAR points, aerial view) | Dragon head: slate roof, concrete beam, brick chimney, metal flames; drum with glass band; stack housings; rooftop vegetable garden (architect, Trent Heritage, campus map, Carrot City photos) | Window layout, doors, north service blocks, glass lean-to details, which crops grow where |
+| Chemical Sciences Building (glass hall, wedge, three lab boxes, planted deck, courtyard) | Folded roof, wedge, boxes, stacks, skylights, deck, courtyard floor and ramp heights (raw LiDAR points, aerial view) | Glass hall, ribbed metal folds over ribbon windows, leaning metal boxes, courtyard stairs, ramp (architect via ArchDaily, Trent Heritage) | Window spacing, doors, north walls, planting, rooftop equipment |
+| Justin Chiu Stadium (turf, track, grandstand, press box, scoreboard, light masts, stone edge, fences, shed) | Grandstand rows, press box, scoreboard outline, masts, goals, stone edge, shed (raw LiDAR points); line markings, track, fence routes, bleacher plan (aerial view) | Turf and white, yellow and blue line colours (game photos in Trent's 2023 Baggataway Cup PDF) | Scoreboard face, press-box windows and colour, roof railing, fence detail, shed doors. Midfield crest left out (no official logos) |
+| Alumni House (slabs, chimney, slate roofs, glass peak, two courtyards, raised lawn) | Walls, roof planes and heights, glass peak, garden walls, stepped beds (raw LiDAR points); paving, skylight, picnic tables (aerial view) | Glazing, rafters, timber bands, front door, ivy, fence and terrace wall (Trent Alumni and Trent Heritage photos, drawing of the Master's Lodge) | South side windows and door, garage door, inner courtyard glass, window spacing, ivy colours by wall |
+| Mackenzie House (square two-storey house, two low wings, landings, walk, lamps) | Outlines, roof planes, eaves, skylight, chimneys (raw LiDAR points; the map outline was 1 to 2 m off and lacked the north-west wing); walk, lamps, picnic tables (aerial view) | None: **no photo found** | All walls: brick and siding, colours, windows, doors, porches **OPEN: ask Elma or find a photo** |
+| Child Care Centre (stone road wall, stucco blocks, chimney, skylight boxes, timber canopy, play yards) | Block outlines, roof heights, chimney, shelter (raw LiDAR points); walks, yards, playhouse and toy positions (aerial view) | Teeple Architects' three exterior and two interior photos: road front, entrance, living-room glass | Back and side windows, trellises' detail, stone-by-stone pattern, long shed's height and walls, fence only where the aerial shows it **OPEN** |
+| Camp Kawartha Environment Centre (swept metal roof, living roof, thatched porch, curved bay, yard) | Roof planes, porch, bay, both solar trackers, mast (raw LiDAR points; the map outline was turned about 30 degrees); drive, garden, stone seats, yurt, greenhouse, sheds (aerial view) | Camp and builders' photos: front, porch, south side, gables; interior photos for the bay's five windows | East and west windows and door, some front windows, yurt and shed details; sign left blank on purpose; the green-roofed pavilion to the south-west is still a plain block **OPEN** |
+| Peterborough Rowing Club (gabled boathouse, launching dock, finger docks, river wall, boats) | Roof, ridge, eaves, dock heights (raw LiDAR points); vents, apron, track, parking lot, docks, river wall, shells, boat trailer, bins, shed, fire pit (aerial view) | Club's own indoor photo only: concrete-block wall, white and green oars. **No photo of the outside was found** | All doors and windows, gable siding, green trim, outside wall finish; no crest or sign drawn; the red-roofed building next door is still a plain block **OPEN** |
+
+- University Court was mapped as buildings, which had put boxes with windows on the plaza. They are gone.
+- The plaza by Bata was raised 19 cm in `bake_world.py` so grass no longer shows through the paving.
+- Checks: bridge both ways, plaza to Bata's door, 35 of 36 nearby paths (the blocked one is the known spot at (-162, 40)).
+- Speed: 3.5 to 5 ms per frame at 2433x1520, 1.4 to 3.4 ms at phone size on this computer. Not tried on a real phone.
+
+Fixed in the bake while modelling these: walkways beside a wall no longer climb to roof height (two by Wenjack and the Environmental Sciences Centre), pale concrete terraces are paved, and six flat roofs are no longer drawn as gables.
+The path at (-269, 362) is mapped just inside the rowing wing's wall, so walk beside it. The path at (121, -49) ends at a railing above a drop of nearly 4 m.
+Speed at 2433x1520, once the graphics chip is warm: Athletics Centre 3.9 ms, river side 4.3, Otonabee road side 5.3, Otonabee hall 3.9. Earlier 9 to 18 ms readings were the chip waking from idle, so run `toolkit.bench()` until it settles before trusting it. Trees are about half the cost; landmarks do not measurably add any.
+Otonabee walk test: 8 of 9 paths; the blocked one is the known spot at (213, 141).
+Champlain walk test: all 12 nearby mapped paths reach their end, and all 30 raised walkways and stairs work both ways. Speed at 2560x1600 once warm: courtyard 7.5 ms, river side 7.0, pergola 6.1; phone size 8.4.
+
+Lady Eaton walk test: 9 of 10 path runs (5 paths, both ways) reach their end; the tenth starts on top of the entrance plaza above a real 4 m wall. All 31 raised walkways and stairs work both ways. Speed at 2433x1520 once warm: 6.6 to 6.7 ms; phone size 2.6 ms.
+
+Gzowski walk test: 71 of 72 deck runs on campus pass (36 decks, both ways); the other runs into the glass lounge standing on the terrace, which you walk around. The mapped path through the building (x 187 to 199, z 94) is indoors, so blocked. The path at x 212 runs through the shed at z 147. Ground under the terraces is lowered in the bake because the 4 m grid cannot hold vertical retaining walls. Speed once warm: 5.0 to 6.8 ms.
+
+Science Complex walk test: the door steps work both ways, all other deck runs are as before (73 of 74), and 9 of 11 nearby paths work both ways. The other two each stop in one direction at the raised walkway along the plaza.
+
+DNA and Life & Health Sciences walk test: all 13 nearby mapped paths work both ways, both entrances can be reached, walls stop you, and deck runs are as before (73 of 74). Speed at 1280x800 once warm: 3.6 to 4.8 ms; phone size about 2 ms. Both forecourts are paved by hand in `tools/bake_paving.py`.
+
+Chemical Sciences: the deck, courtyard and ramp are walkable `own` plazas and decks (not drawn by decks.js); the 4 m ground grid is lowered under them in `tools/bake_world.py`. Aerial positions are shifted (+0.85, +1.15) m onto the scan. Walk test: both upper walks, ramp and courtyard stairs work both ways, 11 wall checks at running speed hold, 86 of 88 deck runs pass (the other two run indoors). 23 of 26 path runs nearby pass; 159 and 160 meet a raised walkway 4 m up, 288 ends at Gzowski. Speed once warm: 4.6 to 6.2 ms; phone size about 4 ms.
+
+Stadium: track and turf are one level surface (`flats` in world.json, written by `tools/bake_world.py`): `heightAt` returns it, the terrain shader is cut away under it, and `src/landmarks/stadium.js` draws it with a painted picture. The three flights of steps and 14 seat rows are walkable `own` decks and plazas. Walk test: steps, aisles, seats and a full lap work; fences, rails, press box and goals stop you, also when running. 92 of 94 deck runs pass (the other two run indoors elsewhere), 33 of 34 path runs nearby (path 35 starts above a real 4 m wall at Lady Eaton). 5 to 8 ms per frame, 2 ms at phone size. The athletics site refuses automated viewing, so its stadium photos were not seen.
+
+Alumni House: `src/landmarks/alumni.js`; courtyard brick, sidewalk and garden path are painted in `tools/bake_paving.py`. Walk test: front door, brick courtyard, terrace, sidewalk and garden path work; 11 wall checks at running speed hold; 21 of 22 path runs nearby (path 286 ends at a Champlain door). 5 to 9 ms per frame, 2 to 4 ms at phone size. The inner courtyard is closed on all sides, as in the scan.
+
+Mackenzie House: `src/landmarks/mackenzie.js`; walk in `tools/bake_paving.py`, porch and side-door landings (own plazas) in `tools/bake_world.py`. Walk test: both doors and the way round work, 8 wall checks at running speed hold, 8 of 8 path runs nearby. 5 to 7 ms per frame, about 2 ms at phone size.
+
+Child Care Centre: `src/landmarks/childcare.js`; walks and yards in `tools/bake_paving.py`. Walk test: entrance, road front, garden and both yards work, 11 wall checks at running speed hold, 14 of 14 path runs nearby. 4 to 8 ms per frame; phone size checked.
+
+Camp Kawartha: `src/landmarks/kawartha.js`; gravel drive in `tools/bake_paving.py`, its mown verges in `src/ground.js` (paths outside mown grass are drawn as dirt). Walk test: drive, porch, right round the building, yard and seats work, 11 wall checks at running speed hold. 5 to 10 ms per frame at eye level, 2 to 3 ms at phone size. From 22 m up behind the yard, looking over the whole campus, 11 ms: the same with the model switched off, so the cost is the forest and campus.
+
+Rowing Club: `src/landmarks/rowing.js`; docks and river wall are walkable platforms in `tools/bake_world.py`, which also moves the map's shoreline out to the real bank (tucked under the dock edges, or a sliver of water blocks the step); apron, track and lot in `tools/bake_paving.py`; boat lawn in `src/ground.js`. Walk test: apron, track, lot, right round the building, river wall and all five docks work both ways; 13 wall and boat checks at running speed hold, and the water's edge stops you at the river wall, launching dock and first finger dock. 5 to 9 ms per frame, 2 to 4 ms at phone size.
+
+Environmental Sciences walk test: brick promenade, new north stairs and walkway, terrace, and the ground under the south walkway all work, both ways where tested. 84 of 86 deck runs pass; the others run into the Gzowski lounge and out of the porch, which are indoors. Paths 158 to 160 start under or on the raised walkways, above a 4 m drop. Speed at 1280x800 once warm: 4.4 to 7.0 ms; phone size about 2 ms. The ground under the walkways is lowered in `tools/bake_world.py`.
+
+Trent describes this building as a dragon: head and flames at the plaza, wings, and a staircase inside as its ribcage. A candidate for the Trent-only touch.
+Walkway heights (`tools/bake_world.py`): one that never rises 2 m above the ground is laid on it, and one that jumps up a storey is passing under a roof, so it stays low. The scan also took the Bell Tower and pergola for trees; a landmark can set `building.clear` to remove such trees.
+`src/landmarks/blocks.js` turns rectangles with heights into merged walls, roofs and collision outlines: use it for other stepped buildings.
