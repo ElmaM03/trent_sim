@@ -25,6 +25,7 @@ import { buildMackenzie } from './mackenzie.js';
 import { buildChildCare } from './childcare.js';
 import { buildKawartha } from './kawartha.js';
 import { buildRowing } from './rowing.js';
+import { buildArchaeology } from './archaeology.js';
 import { buildFaryon } from './faryon.js';
 
 export const LANDMARKS = {
@@ -41,7 +42,7 @@ export const LANDMARKS = {
   w173715451: buildDNA, w755552770: buildHealth, l391_47: buildGreenhouse,
   w755551488: buildEnviro, 'l90_-27': buildGardenGlass,
   w755551487_2: buildChem, l111_2: buildNothing, l165_1: buildNothing, l144_34: buildNothing,
-  w755549709: buildAlumni, w472431544: buildMackenzie, w176975287: buildChildCare, l358_657: buildKawartha, w173343686: buildRowing,
+  w755549709: buildAlumni, w472431544: buildMackenzie, w176975287: buildChildCare, l358_657: buildKawartha, w173343686: buildRowing, w173715572: buildArchaeology,
   w755549714_1: buildCourt, w755549714_2: buildCourt, w755549714_6: buildCourt,
 };
 // Landmarks with no building on the map

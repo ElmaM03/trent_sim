@@ -1,6 +1,6 @@
 # Trent campus: design plan
 
-Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student Centre, the Athletics Centre, Wenjack Theatre (all of Tier 1), Otonabee, Champlain, Lady Eaton and Peter Gzowski Colleges (with the Nozhem theatre and Benedict Gathering Space), the Science Complex, and the DNA and Life & Health Sciences Buildings (all of Tier 2), the Environmental Sciences Building the Chemical Sciences Building and Justin Chiu Stadium (all of Tier 3) , Alumni House, Mackenzie House, the Child Care Centre, the Camp Kawartha Environment Centre and the Peterborough Rowing Club modelled, other buildings still plain blocks. Items marked **OPEN** need an answer from Elma first.
+Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student Centre, the Athletics Centre, Wenjack Theatre (all of Tier 1), Otonabee, Champlain, Lady Eaton and Peter Gzowski Colleges (with the Nozhem theatre and Benedict Gathering Space), the Science Complex, and the DNA and Life & Health Sciences Buildings (all of Tier 2), the Environmental Sciences Building the Chemical Sciences Building and Justin Chiu Stadium (all of Tier 3) , Alumni House, Mackenzie House, the Child Care Centre, the Camp Kawartha Environment Centre, the Peterborough Rowing Club and the Archaeological Research Centre modelled, other buildings still plain blocks. Items marked **OPEN** need an answer from Elma first.
 
 ## The brief
 - **Campus:** Trent University, Symons Campus, Peterborough, Ontario
@@ -92,7 +92,7 @@ Positions come from Trent's public building layer and were checked against 2025 
 
 
 ## Landmarks modelled
-Code: `src/landmarks/` (`kit.js` holds shared shapes). About 132,000 triangles and 40 draw calls in total. Photos were viewed as reference only, none are in the project.
+Code: `src/landmarks/` (`kit.js` holds shared shapes). About 133,000 triangles and 41 draw calls in total. Photos were viewed as reference only, none are in the project.
 
 | Landmark | Measured | From photos and drawings | Inferred |
 |---|---|---|---|
@@ -116,6 +116,7 @@ Code: `src/landmarks/` (`kit.js` holds shared shapes). About 132,000 triangles a
 | Child Care Centre (stone road wall, stucco blocks, chimney, skylight boxes, timber canopy, play yards) | Block outlines, roof heights, chimney, shelter (raw LiDAR points); walks, yards, playhouse and toy positions (aerial view) | Teeple Architects' three exterior and two interior photos: road front, entrance, living-room glass | Back and side windows, trellises' detail, stone-by-stone pattern, long shed's height and walls, fence only where the aerial shows it **OPEN** |
 | Camp Kawartha Environment Centre (swept metal roof, living roof, thatched porch, curved bay, yard) | Roof planes, porch, bay, both solar trackers, mast (raw LiDAR points; the map outline was turned about 30 degrees); drive, garden, stone seats, yurt, greenhouse, sheds (aerial view) | Camp and builders' photos: front, porch, south side, gables; interior photos for the bay's five windows | East and west windows and door, some front windows, yurt and shed details; sign left blank on purpose; the green-roofed pavilion to the south-west is still a plain block **OPEN** |
 | Peterborough Rowing Club (gabled boathouse, launching dock, finger docks, river wall, boats) | Roof, ridge, eaves, dock heights (raw LiDAR points); vents, apron, track, parking lot, docks, river wall, shells, boat trailer, bins, shed, fire pit (aerial view) | Club's own indoor photo only: concrete-block wall, white and green oars. **No photo of the outside was found** | All doors and windows, gable siding, green trim, outside wall finish; no crest or sign drawn; the red-roofed building next door is still a plain block **OPEN** |
+| Archaeological Research Centre (three green gabled roofs round a flat-roofed middle) | Every roof edge, ridge, slope and level (raw LiDAR points; the big east wing stands about 3 degrees off the rest); roof colours, court, path, kerb, boulders, picnic table (aerial view) | **No photo of the outside was found**; Trent's digital collections list one, but the page needs a login | All walls, doors, windows, their colours, the entrance canopy and the rooftop boxes; no sign drawn **OPEN** |
 
 - University Court was mapped as buildings, which had put boxes with windows on the plaza. They are gone.
 - The plaza by Bata was raised 19 cm in `bake_world.py` so grass no longer shows through the paving.
@@ -149,6 +150,8 @@ Child Care Centre: `src/landmarks/childcare.js`; walks and yards in `tools/bake_
 Camp Kawartha: `src/landmarks/kawartha.js`; gravel drive in `tools/bake_paving.py`, its mown verges in `src/ground.js` (paths outside mown grass are drawn as dirt). Walk test: drive, porch, right round the building, yard and seats work, 11 wall checks at running speed hold. 5 to 10 ms per frame at eye level, 2 to 3 ms at phone size. From 22 m up behind the yard, looking over the whole campus, 11 ms: the same with the model switched off, so the cost is the forest and campus.
 
 Rowing Club: `src/landmarks/rowing.js`; docks and river wall are walkable platforms in `tools/bake_world.py`, which also moves the map's shoreline out to the real bank (tucked under the dock edges, or a sliver of water blocks the step); apron, track and lot in `tools/bake_paving.py`; boat lawn in `src/ground.js`. Walk test: apron, track, lot, right round the building, river wall and all five docks work both ways; 13 wall and boat checks at running speed hold, and the water's edge stops you at the river wall, launching dock and first finger dock. 5 to 9 ms per frame, 2 to 4 ms at phone size.
+
+Archaeological Research Centre: `src/landmarks/archaeology.js`; court and path in `tools/bake_paving.py`. Walk test: path, entrance court and right round the building work both ways, 14 checks at running speed hold, all 5 mapped paths nearby work both ways. 6 to 8 ms per frame, 2 to 6 ms at phone size.
 
 Environmental Sciences walk test: brick promenade, new north stairs and walkway, terrace, and the ground under the south walkway all work, both ways where tested. 84 of 86 deck runs pass; the others run into the Gzowski lounge and out of the porch, which are indoors. Paths 158 to 160 start under or on the raised walkways, above a 4 m drop. Speed at 1280x800 once warm: 4.4 to 7.0 ms; phone size about 2 ms. The ground under the walkways is lowered in `tools/bake_world.py`.
 
