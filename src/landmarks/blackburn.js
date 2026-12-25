@@ -1,7 +1,7 @@
 // Blackburn Hall and its neighbour, the brick house by the Rowing Club: both from Google Street View (2011 and 2019,
 // looked at only). Outlines: OpenStreetMap; heights: LiDAR. Blackburn is one long storey of grey textured block with a
 // dark roof edge and narrow dark windows under white panels. Bays on the sides Street View does not reach are a guess.
-import { STALLS, EDGES, LOTS } from './marks-data.js';
+import { STALLS, EDGES, LOTS, HATCHES, SYMBOLS, ARROWS, BARS } from './marks-data.js';
 import { Kit, GLASS, PLAIN, RIB, BOARD, RUBBLE, ringOut } from './kit.js';
 
 const BLOCK = '#98958c', WHITE = '#dedcd3', EDGE = '#3d3a37', ROOF = '#a09c93', PANE = '#3a4045', FRAME = '#2f3133', CONC = '#c2bcb0', RAIL = '#5f8f83', FOOT = '#85827a';
@@ -63,5 +63,19 @@ export function buildRoadLines({ heightAt, material, data, ground }) {
       run.forEach((q, i) => { const [nx, nz] = nrm(i), d = soft[i], p = [q[0] + nx * d, q[1] + nz * d], open = room[i] !== null && near(p) && !others.some(o => off(o, ...p) < (own(o) ? -.6 : .5)) && !lots.some(g => inPoly(g, ...p)); if (open && prev) strip(prev, p, .06, W, 3); prev = open ? p : null; }); }
   }
   for (let i = 0; i < STALLS.length; i += 4) strip([STALLS[i], STALLS[i + 1]], [STALLS[i + 2], STALLS[i + 3]], .055, STALLS[i] > -298 && STALLS[i] < -255 && STALLS[i + 1] > 395 && STALLS[i + 1] < 470 ? W : Y, 3); // the east end of the visitor lot is painted white
+  const col = c => c === 'w' ? W : Y;
+  for (const [c, ...f] of HATCHES) { // an outline with slanted stripes, cut to its shape
+    const R = pairs(f), n = R.length, m = R.reduce((o, p) => [o[0] + p[0] / n, o[1] + p[1] / n], [0, 0]); let e = [0, 1]; R.forEach((p, i) => { const q = R[(i + 1) % n]; strip(p, q, .05, col(c)); if (len(p, q) > len(R[e[0]], R[e[1]])) e = [i, (i + 1) % n]; });
+    const L = len(R[e[0]], R[e[1]]), t = [(R[e[1]][0] - R[e[0]][0]) / L, (R[e[1]][1] - R[e[0]][1]) / L], s = Math.SQRT1_2, d = [(t[0] - t[1]) * s, (t[1] + t[0]) * s], o = [-d[1], d[0]];
+    for (let k = -14; k <= 14; k++) { const hit = []; R.forEach((p, i) => { const q = R[(i + 1) % n], f0 = (p[0] - m[0]) * o[0] + (p[1] - m[1]) * o[1] - k * .8, f1 = (q[0] - m[0]) * o[0] + (q[1] - m[1]) * o[1] - k * .8; if (f0 * f1 < 0) hit.push(at(p, q, len(p, q) * f0 / (f0 - f1))); }); if (hit.length === 2) strip(hit[0], hit[1], .05, col(c)); }
+  }
+  for (const [x, z, dx, dz] of SYMBOLS) { // a blue square with the wheelchair symbol, upright as you drive in
+    const P = (u, v, h) => { const X = x - dz * u + dx * v, Z = z + dx * u + dz * v; return [X, heightAt(X, Z) + h, Z]; }, sq = (r, h, c) => K.quad(P(-r, -r, h), P(r, -r, h), P(r, r, h), P(-r, r, h), [0, 1, 0], c); sq(.8, .055, W); sq(.71, .07, '#3f78b5');
+    const ln = (a, b, w = .05) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * w, (b[0] - a[0]) / L * w]; K.quad(P(a[0] - n[0], a[1] - n[1], .085), P(b[0] - n[0], b[1] - n[1], .085), P(b[0] + n[0], b[1] + n[1], .085), P(a[0] + n[0], a[1] + n[1], .085), [0, 1, 0], W); };
+    ln([-.14, .44], [.02, .44], .08); ln([-.06, .32], [-.03, -.04]); ln([-.05, .14], [.2, .14]); ln([-.03, -.04], [.2, -.04]); ln([.2, -.04], [.31, -.38]); ln([.31, -.38], [.43, -.34]);
+    for (let i = 0; i < 7; i++) { const w = j => { const a = (115 + j * 32) * Math.PI / 180; return [-.05 + Math.cos(a) * .32, -.2 + Math.sin(a) * .32]; }; ln(w(i), w(i + 1), .035); }
+  }
+  for (const [x, z, dx, dz, c] of ARROWS) { strip([x - dx, z - dz], [x + dx * .3, z + dz * .3], .12, col(c)); const P = (u, v) => { const X = x - dz * u + dx * v, Z = z + dx * u + dz * v; return [X, heightAt(X, Z) + .05, Z]; }; K.quad(P(-.45, .25), P(.45, .25), P(.02, 1.1), P(-.02, 1.1), [0, 1, 0], col(c)); }
+  for (const [ax, az, bx, bz] of BARS) strip([ax, az], [bx, bz], .28, W);
   return K.mesh(material);
 }

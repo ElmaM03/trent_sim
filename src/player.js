@@ -15,7 +15,8 @@ import { U } from './look.js';
 
 const R = 0.35, WALK = 4.2, SPRINT = 9, STRIDE = 1.5, DIST = 4.5, EYE = 1.55;
 
-export function createPlayer({ camera, dom, heightAt, deckAt, isWater, trunks, field, buildings }) {
+export function createPlayer({ camera, dom, heightAt, deckAt, under = () => false, isWater, trunks, field, buildings }) {
+  const safe = { x: 1e9, z: 0 };
   // what you stand on at (x, z) if your feet are at y: a bridge deck when you are at or above it, else the ground
   const surface = (x, z, y) => { const g = heightAt(x, z), d = deckAt(x, z, y + 0.7); return Math.max(d, g); };
   const wet = (x, z, y) => isWater(x, z) && surface(x, z, y) <= heightAt(x, z) + 0.01; // a deck over the river is dry
@@ -99,8 +100,10 @@ export function createPlayer({ camera, dom, heightAt, deckAt, isWater, trunks, f
     collide();
     pos.x = Math.min(field.x0 + field.W - 3, Math.max(field.x0 + 3, pos.x)); pos.z = Math.min(field.z0 + field.D - 3, Math.max(field.z0 + 3, pos.z));
     // the river and bridge railings stop you, but let you slide along them
-    const bad = (x, z) => wet(x, z, pos.y) || (onDeck && surface(x, z, pos.y) < pos.y - 1.2);
+    const bad = (x, z) => wet(x, z, pos.y) || under(x, z, surface(x, z, pos.y)) || (onDeck && surface(x, z, pos.y) < pos.y - 1.2);
     if (bad(pos.x, pos.z) && !bad(x0, z0)) { if (!bad(pos.x, z0)) pos.z = z0; else if (!bad(x0, pos.z)) pos.x = x0; else { pos.x = x0; pos.z = z0; } }
+    // never stay inside a raised floor: go back to the last clear spot, unless you were put there (then you can walk out)
+    if (!under(pos.x, pos.z, surface(pos.x, pos.z, pos.y))) { safe.x = pos.x; safe.z = pos.z; } else if (Math.hypot(safe.x - pos.x, safe.z - pos.z) < 1) { pos.x = safe.x; pos.z = safe.z; }
     const g = surface(pos.x, pos.z, pos.y);
     st.vy -= 14 * dt; pos.y += st.vy * dt;
     if (pos.y <= g) { pos.y = g; st.vy = 0; st.ground = true; }

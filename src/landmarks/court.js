@@ -24,6 +24,7 @@ export function buildCourt({ building, material }) {
   part(K, 64, 70.1, block); building.rings = [box(-72.1, 64, -69.6, 70.1)]; building.base = 3; building.top = 8.9;
   { // the walkway bridges a gap you can walk through
     K.prism(box(-75, 70.1, -69.6, 75.6), 6.9, 7.4, SMOOTH, BRICK, BOARD); K.prism(box(-72.1, 70.1, -69.6, 75.6), 7.4, 8.9, SMOOTH, SMOOTH, BOARD); K.prism(box(-75.05, 70.1, -74.65, 75.6), 7.4, 8.5, SMOOTH, SMOOTH, BOARD);
+    for (const [z, n] of [[70.13, 1], [75.57, -1]]) K.quad([-75, 1, z], [-69.6, 1, z], [-69.6, 6.9, z], [-75, 6.9, z], [0, 0, n], STONE, RUBBLE); // the passage's side walls
     block(box(-72.1, 70.1, -69.6, 75.6), 8.4, 8.9); block(box(-75.05, 70.1, -74.65, 75.6), 8.1, 8.5);
   }
   for (const z of [66.6, 71.2, 75.8]) K.beam([-70.8, 8.8, z], [-70.8, 15, z], .1, .1, '#e8e8e4'); // flagpoles
@@ -58,9 +59,9 @@ export function buildCourt({ building, material }) {
   const curb = line => { for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]]; K.beam([a[0], a[1] - .14, a[2]], [b[0], b[1] - .14, b[2]], .42, .5, SMOOTH, BOARD); } };
   curb([[-44.3, 5.42, 57], [-43.65, 5.42, 72.3], [-43.45, 6.36, 79.4], [-41.6, 6.36, 84.7]]);
   wall([[-37.2, 7.5, 90.6], [-37.1, 7.5, 96.1], [-29, 7.5, 103.4], [-32.8, 7.5, 108]], 1, .35, SMOOTH, BOARD);
-  // --- black handrails (photos): one on the wide steps, one on the way down to the landing, three on the steps by the library wing
+  // --- black handrails (photos): one on the wide steps, one on the way down to the landing, three on the steps by the library wing, two on down through the passage
   const rail = P => { for (let i = 0; i < P.length; i++) { const p = P[i], q = P[i + 1], h = 1; K.beam(p, [p[0], p[1] + h, p[2]], .07, .07, BLACK); if (q) K.beam([p[0], p[1] + h, p[2]], [q[0], q[1] + h, q[2]], .06, .06, BLACK); } };
-  rail([[-62.9, 8.11, 42.7], [-62.9, 8.05, 43.4], [-62.9, 6.2, 48.8], [-62.9, 6.2, 51], [-62.9, 5.42, 52.8]]); rail([[-70.6, 8.11, 47.5], [-70.6, 6.35, 51.5]]); for (const z of [70, 75.5, 81]) { const u = (z - 68) / 24.5; rail([[-66.2 + 4 * u, 5.42, z], [-68.3 + 2.3 * u, 3.95, z]]); }
+  rail([[-62.9, 8.11, 42.7], [-62.9, 8.05, 43.4], [-62.9, 6.2, 48.8], [-62.9, 6.2, 51], [-62.9, 5.42, 52.8]]); rail([[-70.6, 8.11, 47.5], [-70.6, 6.35, 51.5]]); for (const z of [70, 75.5, 81]) { const u = (z - 68) / 24.5; rail([[-66.2 + 4 * u, 5.42, z], [-68.3 + 2.3 * u, 3.95, z]]); } for (const z of [70.6, 75.1]) rail([[-69.8, 3.95, z], [-74.2, 2.42, z]]);
   { // on the upper plaza: a twin lamp and the campus map
     const [x, z] = [-68, 43.9]; lamp(K, [x, 8.11, z], [1, 0], 3); lamp(K, [x, 8.11, z], [-1, 0], 3, false); block(box(x - .15, z - .15, x + .15, z + .15), 8, 9.5);
     K.beam([-68.4, 8.1, 46], [-68.4, 10.5, 46], .1, .1, BLACK); K.beam([-68.4, 9.75, 45.95], [-68.4, 9.75, 46.1], .8, 1.1, BLACK); K.beam([-68.4, 9.75, 45.9], [-68.4, 9.75, 46.15], .66, .94, '#7fa06a');

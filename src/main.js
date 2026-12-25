@@ -41,7 +41,7 @@ async function main() {
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS))), landmarks = buildLandmarks(buildings, heightAt, data, ground);
   bar(.8, 'Planting the trees'); await tick();
   const trees = buildTrees(trees16, data, heightAt, buildings, ground, landmarks.clear), sky = buildSky(renderer), grass = buildGrass(field, ground, touch); if (touch) trees.range = 30;
-  const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
+  const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, under: decks.under, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
   scene.add(terrain.group, decks.mesh, buildings.group, landmarks.group, trees.group, sky.mesh, player.rig, grass.mesh);
   const hide = [terrain.group, sky.mesh, player.rig, grass.mesh];
   const home = data.decks.find(d => d.name === 'Faryon Bridge')?.p; // start on the bridge between the two banks

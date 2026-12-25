@@ -20,9 +20,10 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   for (const q of data.plazas) {
-    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y, c: q.c, nr: q.nr }; if (!q.own) tops.push(t);
+    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y, c: q.c, nr: q.nr, full: !q.own || !!q.s }; if (!q.own) tops.push(t);
     grid.add(t, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
   }
+  const walls = new Grid(8); for (const [ax, ay, az, bx, by, bz] of data.walls || []) walls.add({ a: V(ax, ay, az), b: V(bx, by, bz) }, Math.min(ax, bx) - 1, Math.min(az, bz) - 1, Math.max(ax, bx) + 1, Math.max(az, bz) + 1);
   // the highest walkable level at (x, z) that is not above `limit`, or -Infinity
   const deckAt = (x, z, limit = Infinity) => {
     let y = -Infinity;
@@ -35,6 +36,22 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
       if (h <= limit && h > y) y = h;
     }
     return y;
+  };
+  // is (x, z), with your feet at y, inside a raised floor? Plazas and wide steps stand on solid sides; under a bridge or a slab you only need headroom
+  const under = (x, z, y) => {
+    for (const { a, b } of walls.at(x, z)) { // the low concrete walls beside the steps
+      const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < .4 && a.y + (b.y - a.y) * t > y + .7) return true;
+    }
+    for (const o of grid.at(x, z)) {
+      let h;
+      if (o.rings) { if (!(o.y > y + .7) || (!o.full && o.y > y + 1.95) || !inside(o.rings, x, z)) continue; h = o.y; } else {
+        const { a, b, w } = o, dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) > w) continue; h = a.y + (b.y - a.y) * t; if (h <= y + .7 || h > y + 2.2) continue;
+      }
+      if (deckAt(x, z, y + .7) < h - .7) return true;
+    }
+    return false;
   };
   const drop = (x, y, z) => Math.max(heightAt(x, z), deckAt(x, z, y + .7)) < y - .9; // is there a fall just past the edge?
   const rail = (a, b) => {
@@ -80,5 +97,5 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   const mat = solidMaterial(); mat.side = THREE.DoubleSide;
-  return { mesh: new THREE.Mesh(mergeGeometries(parts), mat), deckAt };
+  return { mesh: new THREE.Mesh(mergeGeometries(parts), mat), deckAt, under };
 }

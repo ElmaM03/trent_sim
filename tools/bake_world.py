@@ -293,8 +293,8 @@ decks = [d for d in decks if d.get('own') or d.get('name') or not (d['k'] == 'st
 _ramp = _box(-46.6, 60, -43, 78.8); plazas = [((max(polys(g.difference(_ramp)), key=lambda q: q.area) if g.contains(_pt(-50, 90)) else g), h) for g, h in plazas]   # Bata: a brick ramp beside the diagonal steps
 decks.append({'own': 1, 'k': 'path', 'w': 2.9, 'p': [-45.05, 5.44, 70.5, -45, 6.36, 79]})
 _nr = lambda g, h: {'nr': 1} if _box(-76, 39, -27, 110).contains(g.centroid) and h < 7.9 or h == 9.3 else {}   # no metal rails there: court.js draws the real walls and curbs
+decks = [d for d in decks if not (d['k'] == 'steps' and abs(d['p'][0] + 74.52) < .6 and abs(d['p'][2] - 73.78) < .6)]   # the narrow stair under Bata's walkway: widesteps.py has it full width
 for d in decks:
-    if d['k'] == 'steps' and abs(d['p'][0] + 74.52) < .6 and abs(d['p'][2] - 73.78) < .6: d['p'] = [-74.52, 2.65, 73.78, -71.9, 3.3, 72.6, -69, 3.95, 71.6]
     if d['k'] == 'steps' and abs(d['p'][0] + 85.54) < .6 and abs(d['p'][2] + 20.25) < .6: d['w'] = 5.5
 for d in [d for d in decks if d['k'] == 'path' and abs(d['p'][0] - 125.6) < .6 and abs(d['p'][2] + 2.63) < .6]:   # the brick walk south to Chemical Sciences is wider than the rest of its route
     decks.append({**d, 'w': 4.8, 'p': d['p'][:27]}); d['p'] = d['p'][24:]
@@ -308,7 +308,7 @@ for (x, z), y in WS.NODES.items(): core[round((z - Z0) / STEP), round((x - X0) /
 decks.append({'k': 'path', 'w': 3, 'p': [-46.4, 5.42, 69, -43.6, round(max(5.0, float(core[int(round((70 - Z0) / STEP)), int(round((-42 - X0) / STEP))])), 2), 69.8]})
 _step = lambda s: [(Polygon(q).buffer(.02), h) for q, h in bands(*s)]
 from forecourt import bands
-own_plazas = [b for s in WS.FLIGHTS for b in _step(s)] + [(Polygon(q).buffer(.02), h) for q, h in FC_FLOORS] + [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
+own_plazas = [(Polygon([(-74.65, 70.1), (-72.1, 70.1), (-72.1, 75.6), (-74.65, 75.6)]), 7.42)] + [(Polygon(q).buffer(.02), h) for q, h in FC_FLOORS] + [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
 _gz = lambda u, v: (110.3 + .99956 * u + .02967 * v, 90.3 - .02967 * u + .99956 * v)   # Gzowski College, north slab: the floor of the passage under it
 own_plazas.append((Polygon([_gz(*p) for p in ((25.4, -13.55), (38.9, -13.55), (38.9, -1), (25.4, -1))]), 6.86))
 own_plazas.append((Polygon([(185.4, 88.3), (200.4, 88), (200.4, 94.5), (185.4, 94.5)]), 6.96))   # and of the one under its east slab
@@ -357,12 +357,17 @@ own_plazas += [(Polygon([PW(*p) for p in ((3, 14.6), (5, 14.6), (5, -15), (20, -
                (_pw([(19.5, -84.2), (26.1, -84.2), (26.1, -18), (27.5, -18), (27.5, 16.1), (20, 16.1), (20, -15), (19.5, -18)]), 1.5), (_pw([(3, 16), (28.6, 16), (28.6, 26), (3, 26)]), 1.55)]
 decks += [{'own': 1, 'k': 'path', 'w': 7.8, 'p': [round(q, 2) for u, v, y in ((-.9, 15, .34), (-.9, 25.8, 1.72)) for q in (PW(u, v)[0], y, PW(u, v)[1])]},
           {'own': 1, 'k': 'path', 'w': 5, 'p': [round(q, 2) for u, v, y in ((23, -83.6, 1.5), (23, -92, 1.1)) for q in (PW(u, v)[0], y, PW(u, v)[1])]}]
+# the landing at the Athletics Centre's north doors and the old foundation by the Power House
+own_plazas += [(Polygon([(-199.85, 276.94), (-209.76, 279.97), (-202.31, 273.92)]), 3.6), (Polygon([(-422.06, 600.3), (-433.12, 604.95), (-434.87, 600.8), (-423.8, 596.15)]), .9)]
+# the shed east of Otonabee: the scan outline was turned about 40 degrees (corners from the aerial view)
+for b in blds:
+    if b['id'] == 'l286_-66': b['rings'] = [[v for p in [(285.5, -71.9), (290.9, -72.6), (291.7, -62.2), (286.6, -61.1)] for v in p]]
 # GO bus stop at Gzowski College: the scan had joined the shelter and a parked coach into one building; keep the shelter's roof
 _bs = lambda s, t: (209.67 + .0384 * s + .9993 * t, 147.55 + .9993 * s - .0384 * t)
 for b in blds:
     if b['id'] == 'l212_147': b['rings'] = [[round(v, 1) for p in ((5.6, -2.4), (5.6, 2.4), (-5.6, 2.4), (-5.6, -2.4)) for v in _bs(*p)]]
 own_plazas += [(Polygon([_bs(*p) for p in ((-6, -2.6), (7.6, -2.6), (7.6, 2.45), (-6, 2.45))]), 6.8), (Polygon([_bs(*p) for p in ((7.6, 1), (9, 1), (9, 3.35), (7.6, 3.35))]), 6.62)]
-W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'rings': flat(p, .2), **_nr(p, h)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
+W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 from collections import Counter
