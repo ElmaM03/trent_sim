@@ -70,6 +70,18 @@ for i in range(core.shape[0]):
     for j in range(core.shape[1]):
         dx, dz = X0 + j * STEP - SO[0], Z0 + i * STEP - SO[1]; u, v = dx * SD[0] + dz * SD[1], dx * SN[0] + dz * SN[1]
         if 1.5 < u < 97.5 and -6.5 < v < 3.5: core[i, j] = 3.4
+# Stan Adamson Power House: the 4 m grid turns the dam into one long slope. Below it the ground drops to the lower river, above it
+# it stays at the upper river, and under the intake deck and yard it sinks below the slabs drawn by src/landmarks/powerhouse.js.
+# (u, v): metres across the dam (upstream +) and along it (south +)
+PW = lambda u, v: (-410 + .92205 * u + .38703 * v, 682 - .38703 * u + .92205 * v)
+for i in range(core.shape[0]):
+    for j in range(core.shape[1]):
+        dx, dz = X0 + j * STEP + 410, Z0 + i * STEP - 682; u, v = dx * .92205 - dz * .38703, dx * .38703 + dz * .92205
+        if 22.7 <= u < 34 and -82 < v < 15: core[i, j] = max(core[i, j], -.55)
+        if 10 < u < 22.7 and -80 < v < -17: core[i, j] = min(core[i, j], -3.75)
+        if -9 < u < 22.7 and -17 <= v < 16: core[i, j] = min(core[i, j], -3.6 if u < 5 and v < 11 else -1.6)
+        if -4.8 < u < 3 and 11 <= v < 26: core[i, j] = min(core[i, j], .3 + .128 * (v - 14.7) - .3)
+        if 3 <= u < 28.6 and 16 <= v < 26: core[i, j] = min(core[i, j], 1.3)
 (core * 100).round().astype('<i2').tofile(OUT + '/core.bin')
 np.concatenate([(odt * 100).round().ravel(), (oca * 100).round().ravel()]).astype('<i2').tofile(OUT + '/outer.bin')
 
@@ -269,6 +281,9 @@ for a in areas:
     if a['k'] == 'pitch' and abs(a['rings'][0][0] + 336.6) < 1.5 and abs(a['rings'][0][1] - 304.6) < 1.5 or (a['k'] == 'pitch' and Polygon(TRACK).contains(Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).centroid) and Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).area > 9000): a['name'] = 'Justin Chiu Stadium'
 WIDE = {'Faryon Bridge': 5.5, 'Rotary Greenway Trail': 4, 'Nassau Mills Road': 11}   # measured across the LiDAR surface
 for d in decks: d['w'] = WIDE.get(d.get('name'), d['w'])
+# Rotary Greenway Trail bridge: walking surface from the raw scan (the 1 m surface caught the railings), and both ends carried on to the banks
+for d in decks:
+    if d.get('name') == 'Rotary Greenway Trail': d['p'] = [round(v, 2) for x, y in ((-284, 5.42), (-282, 5.51), (-276, 5.84), (-270, 6.21), (-264, 6.56), (-258, 6.84), (-252, 7.07), (-246, 7.21), (-240, 7.31), (-234, 7.36), (-228, 7.34), (-222, 7.23), (-216, 7.07), (-210, 6.86), (-204, 6.58), (-198, 6.23), (-192, 5.78), (-186, 5.35), (-180, 5.01)) for v in (x, y, 686.75 + (x + 270.69) * .2566)]
 # Mackenzie House: the porch and side-door landings, drawn by src/landmarks/mackenzie.js (own)
 _mk = lambda u0, v0, u1, v1: Polygon([(304 + .9565 * u + .2917 * v, 393 - .2917 * u + .9565 * v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
 own_plazas += [(_mk(-.6, 5.1, 1.8, 6.4), 7.72), (_mk(-.3, 6.4, 1.5, 6.75), 7.52), (_mk(5.1, 3.5, 6.65, 5.5), 7.45)]
@@ -282,6 +297,18 @@ _rw = [(-185.5, 607.7), (-195.7, 627.1), (-204.3, 644), (-213.3, 661.1)]
 own_plazas.append((LineString(_rw).buffer(-1.8, single_sided=True, cap_style=2), .97))
 for _a, _b in (((-181.5, 600.4), (-177, 603)), ((-179.6, 597), (-174.9, 599.8)), ((-177.8, 593.7), (-172.9, 596.6)), ((-175.9, 590.6), (-170.6, 593.6))): own_plazas.append((LineString([_a, _b]).buffer(.55, cap_style=2), .1))
 own_plazas.append((LineString([(-172.9, 590.2), (-152.1, 552.1), (-142.3, 534.3)]).buffer(3.2, single_sided=True, cap_style=2), .04))
+# Stan Adamson Power House: river edges tight against the dam, then the intake deck, dam, yard and apron you walk on (own)
+_pw = lambda q: Polygon([PW(u, v) for u, v in q])
+for a in areas:
+    if a['k'] == 'water':
+        _g = Polygon(list(zip(a['rings'][0][::2], a['rings'][0][1::2]))).buffer(0)
+        for _q, _r in ((_pw([(0, -60), (2, -60), (2, -58), (0, -58)]), _pw([(8, -80), (20, -80), (20, -15.5), (4, -15.5), (4, 13), (-4, 14.5), (-14, 14.5), (-14, -40)])), (_pw([(30, -40), (32, -40), (32, -38), (30, -38)]), _pw([(25.2, -83), (36, -83), (36, 14), (25.2, 15)]))):
+            if _g.contains(_q): _g = max(polys(_g.union(_r).buffer(0)), key=lambda q: q.area); a['rings'][0] = [round(v, 1) for q in list(_g.exterior.coords)[:-1] for v in q]
+_holes = [[(15.3, -12.8), (19.8, -12.8), (19.8, -7), (15.3, -7)], [(15.3, -5.2), (19.8, -5.2), (19.8, .6), (15.3, .6)], [(12.4, 5.4), (19.8, 3.4), (19.8, 14.4), (12.4, 12.3)]]
+own_plazas += [(Polygon([PW(*p) for p in ((3, 14.6), (5, 14.6), (5, -15), (20, -15), (20, 16.1), (3, 16.1))], [[PW(*p) for p in h] for h in _holes]), .3),
+               (_pw([(19.5, -84.2), (26.1, -84.2), (26.1, -18), (27.5, -18), (27.5, 16.1), (20, 16.1), (20, -15), (19.5, -18)]), 1.5), (_pw([(3, 16), (28.6, 16), (28.6, 26), (3, 26)]), 1.55)]
+decks += [{'own': 1, 'k': 'path', 'w': 7.8, 'p': [round(q, 2) for u, v, y in ((-.9, 15, .34), (-.9, 25.8, 1.72)) for q in (PW(u, v)[0], y, PW(u, v)[1])]},
+          {'own': 1, 'k': 'path', 'w': 5, 'p': [round(q, 2) for u, v, y in ((23, -83.6, 1.5), (23, -92, 1.1)) for q in (PW(u, v)[0], y, PW(u, v)[1])]}]
 W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'plazas': [{'y': h, 'rings': flat(p, .2)} for g, h in plazas for p in polys(g)] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)

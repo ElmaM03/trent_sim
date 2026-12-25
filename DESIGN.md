@@ -1,6 +1,6 @@
 # Trent campus: design plan
 
-Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student Centre, the Athletics Centre, Wenjack Theatre (all of Tier 1), Otonabee, Champlain, Lady Eaton and Peter Gzowski Colleges (with the Nozhem theatre and Benedict Gathering Space), the Science Complex, and the DNA and Life & Health Sciences Buildings (all of Tier 2), the Environmental Sciences Building the Chemical Sciences Building and Justin Chiu Stadium (all of Tier 3) , Alumni House, Mackenzie House, the Child Care Centre, the Camp Kawartha Environment Centre, the Peterborough Rowing Club and the Archaeological Research Centre modelled, other buildings still plain blocks. Items marked **OPEN** need an answer from Elma first.
+Status: walkable autumn version built; Faryon Bridge, Bata Library, the Student Centre, the Athletics Centre, Wenjack Theatre (all of Tier 1), Otonabee, Champlain, Lady Eaton and Peter Gzowski Colleges (with the Nozhem theatre and Benedict Gathering Space), the Science Complex, and the DNA and Life & Health Sciences Buildings (all of Tier 2), the Environmental Sciences Building the Chemical Sciences Building and Justin Chiu Stadium (all of Tier 3) , Alumni House, Mackenzie House, the Child Care Centre, the Camp Kawartha Environment Centre, the Peterborough Rowing Club, the Archaeological Research Centre the Stan Adamson Power House with its dam, and the Forensics Crime Scene Facility (all of Tier 4) modelled, other buildings still plain blocks. Items marked **OPEN** need an answer from Elma first.
 
 ## The brief
 - **Campus:** Trent University, Symons Campus, Peterborough, Ontario
@@ -29,8 +29,8 @@ Positions come from Trent's public building layer and were checked against 2025 
 | 4 | Alumni House, Child Care, Camp Kawartha Environment Centre, Rowing Club, Archaeological Research Centre, Crime Scene Facility, Mackenzie House, Power House | Measured shape, simpler detail |
 
 - Faryon Bridge moves up to the first batch: it is how the player crosses the river.
-- **OPEN:** the Crime Scene House (44.36156, -78.2837) is flat ground in the April 2025 LiDAR, so it is left out for now.
-- **To model by hand:** the Power House. It sits on the dam and the scan has almost no roof points for it, so it is missing.
+- **Settled:** the old Crime Scene House (44.36156, -78.2837) is gone (flat in the 2025 scan). Its replacement, the Forensics Crime Scene Facility at 2141 East Bank Drive, is map building `w1301085427`, beside Otonabee College.
+- **Not on the map:** the Power House. It is placed from the raw scan and the aerial view, and registered under `PLACES` in `src/landmarks/index.js`.
 
 ## Data
 | What | Source | Terms |
@@ -92,7 +92,7 @@ Positions come from Trent's public building layer and were checked against 2025 
 
 
 ## Landmarks modelled
-Code: `src/landmarks/` (`kit.js` holds shared shapes). About 133,000 triangles and 41 draw calls in total. Photos were viewed as reference only, none are in the project.
+Code: `src/landmarks/` (`kit.js` holds shared shapes). About 140,000 triangles and 43 draw calls in total. Photos were viewed as reference only, none are in the project.
 
 | Landmark | Measured | From photos and drawings | Inferred |
 |---|---|---|---|
@@ -117,6 +117,8 @@ Code: `src/landmarks/` (`kit.js` holds shared shapes). About 133,000 triangles a
 | Camp Kawartha Environment Centre (swept metal roof, living roof, thatched porch, curved bay, yard) | Roof planes, porch, bay, both solar trackers, mast (raw LiDAR points; the map outline was turned about 30 degrees); drive, garden, stone seats, yurt, greenhouse, sheds (aerial view) | Camp and builders' photos: front, porch, south side, gables; interior photos for the bay's five windows | East and west windows and door, some front windows, yurt and shed details; sign left blank on purpose; the green-roofed pavilion to the south-west is still a plain block **OPEN** |
 | Peterborough Rowing Club (gabled boathouse, launching dock, finger docks, river wall, boats) | Roof, ridge, eaves, dock heights (raw LiDAR points); vents, apron, track, parking lot, docks, river wall, shells, boat trailer, bins, shed, fire pit (aerial view) | Club's own indoor photo only: concrete-block wall, white and green oars. **No photo of the outside was found** | All doors and windows, gable siding, green trim, outside wall finish; no crest or sign drawn; the red-roofed building next door is still a plain block **OPEN** |
 | Archaeological Research Centre (three green gabled roofs round a flat-roofed middle) | Every roof edge, ridge, slope and level (raw LiDAR points; the big east wing stands about 3 degrees off the rest); roof colours, court, path, kerb, boulders, picnic table (aerial view) | **No photo of the outside was found**; Trent's digital collections list one, but the page needs a login | All walls, doors, windows, their colours, the entrance canopy and the rooftop boxes; no sign drawn **OPEN** |
+| Stan Adamson Power House and dam (1921 yellow-brick turbine hall) | Outline, roof, river levels (a drop of about 3 m), intake deck, dam, piers, walls (raw LiDAR points); bays, grates, yard, rails, stop logs, boom, open spillway bays, gravel lot (aerial view) | Five arched windows a side, one at each end, dark cornice, concrete base, railings, deck (photos by Maple Reinders, Peterborough Utilities, Trent Heritage) | Exact window sizes, south door, substation details, closed-bay timber, use of the old west-bank foundation, open gates; the roof-top frame in older photos is not in the 2025 scan, so it is left out |
+| Forensics Crime Scene Facility (two wedge-roofed wings and a red link; Canada's first certified zero-carbon building) | Both roof planes, link, canopy, awnings, court fence (raw LiDAR points); 112 solar panels, matching Trent's published count, court, parking, stone bed (aerial view) | East front, white boards over charred black wood, red frames, entrance (Trent's drone photo) | North, west and court windows and doors, garage door, fence colour; no sign or parking symbols drawn |
 
 - University Court was mapped as buildings, which had put boxes with windows on the plaza. They are gone.
 - The plaza by Bata was raised 19 cm in `bake_world.py` so grass no longer shows through the paving.
@@ -158,3 +160,8 @@ Environmental Sciences walk test: brick promenade, new north stairs and walkway,
 Trent describes this building as a dragon: head and flames at the plaza, wings, and a staircase inside as its ribcage. A candidate for the Trent-only touch.
 Walkway heights (`tools/bake_world.py`): one that never rises 2 m above the ground is laid on it, and one that jumps up a storey is passing under a roof, so it stays low. The scan also took the Bell Tower and pergola for trees; a landmark can set `building.clear` to remove such trees.
 `src/landmarks/blocks.js` turns rectangles with heights into merged walls, roofs and collision outlines: use it for other stepped buildings.
+
+Power House: `src/landmarks/powerhouse.js` works in metres across (u, upstream) and along (v, south) the dam. `tools/bake_world.py` drops the ground under it, moves the river edges tight against it, and adds the walkable deck, dam, yard and apron. The real site is restricted; in the game two gaps in the fence are open so the dam can be crossed. Walk tests: apron, intake deck and dam both ways, 15 running stops at walls, rails, open water and fences. 7 to 10 ms on the laptop, 1 to 8 ms at phone size.
+Rotary Greenway Trail bridge: its deck was about 0.8 m too high (the 1 m surface caught the railings) and its west end stopped short of the bank. Now set from the raw scan, bank to bank, walked both ways.
+
+Forensics Crime Scene Facility: `src/landmarks/forensics.js`. Walk tests: front door, parking, garage and a loop round the building both ways, 11 running stops, 7 mapped paths both ways. 5 to 10 ms on the laptop, 2 to 4 ms at phone size. The training court is fenced on every side, so it is seen from above only.
