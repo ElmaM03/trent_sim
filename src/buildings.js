@@ -130,7 +130,8 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
       for (let k = 0; k < n; k++) g.push(heightAt(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n));
     }
     g.sort((x, y) => x - y);
-    const base = g[g.length >> 1], foot = g[0] - 0.6, top = base + b.h;
+    const base = g[g.length >> 1], foot = g[0] - 0.6; if (b.top) b.h = b.top - base; // roof level measured directly
+    const top = base + b.h;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of outer) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
     const rec = { id: b.id, name: b.name, rings, base, top, h: b.h, box: [x0, z0, x1, z1] };

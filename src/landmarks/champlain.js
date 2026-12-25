@@ -1,10 +1,11 @@
 // Champlain College (Ron Thom, 1967): two residence quads of stepped rubble-concrete walls, the Bell Tower, the timber
 // pergola and the buttressed Great Hall. Walls, roof levels, buttress and roof-light spacing are traced from the 2025
 // LiDAR points. Window stacks, slits, buttress shape and tower ledges follow photos; window counts are approximate.
-import { Kit, RUBBLE, BOARD, GLASS, PLAIN } from './kit.js';
+import { Kit, RUBBLE, BOARD, GLASS, PLAIN, ringOut } from './kit.js';
 import { blocks } from './blocks.js';
 
 const STONE = '#b6b1a6', PALE = '#cbc7bd', COPING = '#8d6f58', ROOF = '#8f8a80', GLAZE = '#4a5a60', FRAME = '#38332c', WOOD = '#7a5038', COPPER = '#7d978d', DOOR = '#4b3a2c';
+const GARDEN = 3.3; // top of the walled gardens
 const F = -.6, V = (p, y) => [p[0], y, p[1]];
 const px = (ox, oz, s) => ([x0, z0, x1, z1, h]) => [ox + x0 / s, oz + z0 / s, ox + x1 / s, oz + z1 / s, h]; // traced in map-image pixels
 
@@ -82,7 +83,7 @@ export function buildChamplainLow({ building, material }) { const K = new Kit();
 export function buildChamplainSouth({ building, material }) {
   const K = new Kit(), solids = []; building.top = 13; building.clear = [-90, -80.5, -83, -24, 6]; const rings = raise(K, SOUTH, 1.2, { doors: [[-117.4, -54.4]] });
   // the pergola: concrete piers and a low wall carrying a wide timber roof, with a gap where the paths cross
-  for (const [x, z0, z1] of [[-87.4, -79, -60.4], [-86.9, -54.6, -32.5]]) {
+  for (const [x, z0, z1] of [[-87.4, -79, -60.4], [-86.9, -54.6, -34]]) {
     const n = Math.round((z1 - z0) / 3.3);
     K.prism([[x - .15, z0], [x + .15, z0], [x + .15, z1], [x - .15, z1]], .4, 2.15, STONE, PALE, RUBBLE); K.beam([x + .45, 1.62, z0 + .5], [x + .45, 1.62, z1 - .5], .5, .1, WOOD); // bench
     for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n; K.prism([[x - .5, z - .2], [x + .5, z - .2], [x + .5, z + .2], [x - .5, z + .2]], .4, 3.6, STONE, PALE, RUBBLE); K.beam([-89.4, 3.72, z], [-83.4, 3.72, z], .16, .26, WOOD); for (const [e, y] of [[-85, 3.62], [-88.9, 3.62]]) K.beam([x + (e > x ? .4 : -.4), 2.7, z], [e, y, z], .12, .14, WOOD); }
@@ -92,6 +93,17 @@ export function buildChamplainSouth({ building, material }) {
   for (const x of [-88.6, -86.4, -84.2]) K.beam([x, 4.2, -66], [x, 4.2, -50], .2, .24, WOOD); // the raised part over the crossing
   for (let i = 0; i <= 6; i++) K.beam([-89.3, 4.36, -65.5 + i * 2.5], [-83.5, 4.36, -65.5 + i * 2.5], .14, .12, WOOD);
   for (const z of [-59.9, -55.1]) K.beam([-84.2, .4, z], [-84.2, 3.7, z], .35, .35, STONE, RUBBLE);
+  // low rubble walls beside the walks: the walled gardens, the planted bed by the Bell Tower, the wall between the south walk and the pergola, the river wall. Tops from the scan
+  const low = (top, w, ...pts) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L * w / 2, (b[1] - a[1]) / L * w / 2], q = [[a[0] - t[0] + t[1], a[1] - t[1] - t[0]], [b[0] + t[0] + t[1], b[1] + t[1] - t[0]], [b[0] + t[0] - t[1], b[1] + t[1] + t[0]], [a[0] - t[0] - t[1], a[1] - t[1] + t[0]]], ring = ringOut(q); K.prism(ring, .2, top, STONE, PALE, RUBBLE); solids.push({ rings: [ring], base: 1.2, top }); } };
+  low(GARDEN, .35, [-130, -81.2], [-130, -87.7], [-112.4, -87.7], [-112.4, -81.4]); low(GARDEN, .35, [-136.8, -79], [-141.5, -78.6], [-141.5, -66.2], [-132.6, -66.2]);
+  low(2.4, .35, [-109, -88.4], [-100.2, -88.4], [-96.2, -87]); low(2.7, .35, [-95.1, -29.9], [-87.2, -29.9]); low(2.7, .35, [-101.4, -18.4], [-101.4, -9.9]); low(2.05, .3, [-110.4, -107.2], [-110.4, -99.8], [-101.9, -99.8], [-101.9, -107.2]);
+  low(2, .3, [-99.5, -97], [-98.5, -94.5], [-96.4, -93.8], [-93.8, -93], [-91.6, -91.8], [-89.8, -90.8], [-89.2, -88.6], [-88.9, -86.2], [-86.4, -86.2]); low(2.9, .3, [-86.2, -95.6], [-86.2, -86]); low(2.5, .35, [-50.6, -33], [-50.6, -22]);
+  K.prism([[-89.8, -21.7], [-86.6, -21.7], [-86.6, -14.4], [-89.8, -14.4]], .5, 6.3, STONE, '#7f8f45', RUBBLE); solids.push({ rings: [[[-89.8, -21.7], [-89.8, -14.4], [-86.6, -14.4], [-86.6, -21.7]]], base: 1.2, top: 6.3 }); // planter beside the broad stair
+  for (const [x0, x1, w] of [[-88.1, -86.7, .1], [-85.4, -84.4, .06], [-82.2, -82.2, .06]]) { // handrails, and the stair's west edge wall
+    if (w === .1) { K.beam([x0 - .1, 2, -27.4], [x1 - .1, 5.7, -21.4], .3, 1.6, STONE, RUBBLE); solids.push({ rings: [ringOut([[x0 - .3, -27.4], [x0 + .05, -27.4], [x1 + .05, -21.4], [x1 - .3, -21.4]])], base: 1.2, top: 5.7 }); }
+    K.beam([x0 + .2, 2.35, -27.4], [x1 + .2, 6.05, -20.3], .06, .06, '#2e3335'); for (const [t, y] of [[0, 1.35], [.5, 3.2], [1, 5.05]]) { const x = x0 + .2 + (x1 - x0) * t, z = -27.4 + 7.1 * t; K.beam([x, y, z], [x, y + 1, z], .05, .05, '#2e3335'); }
+  }
+  for (const [x, z] of [[-142, -91.4], [-141.9, -89.3], [-149.4, -87.5], [-147.6, -85.6]]) { K.prism([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]], .9, 2.2, '#4a4038'); solids.push({ rings: [ringOut([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]])], base: 1.1, top: 2.2 }); } // bollards on the raised crossing
   return finish(K, building, rings, material, solids);
 }
 

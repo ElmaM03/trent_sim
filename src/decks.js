@@ -46,7 +46,7 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     for (const o of grid.at(x, z)) {
       let h;
       if (o.rings) { if (!(o.y > y + .7) || (!o.full && o.y > y + 1.95) || !inside(o.rings, x, z)) continue; h = o.y; } else {
-        const { a, b, w } = o, dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const { a, b, w } = o, dx = b.x - a.x, dz = b.z - a.z, t = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1); if (t < 0 || t > 1) continue; // its rounded end overlaps the stairs that meet it
         if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) > w) continue; h = a.y + (b.y - a.y) * t; if (h <= y + .7 || h > y + 2.2) continue;
       }
       if (deckAt(x, z, y + .7) < h - .7) return true;

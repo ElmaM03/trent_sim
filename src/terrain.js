@@ -50,7 +50,7 @@ const material = (extra, defs = {}) => new THREE.ShaderMaterial({
       vec3 d = (texture2D(uPave, pv).rgb * 255.0 - 128.0) / 16.0, w3 = max(fwidth(d), vec3(0.03));
       float pave = smoothstep(-w3.r, w3.r, d.r), road = smoothstep(-w3.g, w3.g, d.g), brick = smoothstep(-w3.b, w3.b, d.b);
       vec3 p3 = mix(mix(uDirt, uPath, smoothstep(0.15, 0.5, mask.g)), uRoad, road);
-      if (brick > 0.0) { vec2 b = vWorld.xz * vec2(2.0, 4.0); b.x += 0.5 * mod(floor(b.y), 2.0); float j = max(step(0.93, fract(b.x)), step(0.88, fract(b.y))) * (1.0 - smoothstep(8.0, 30.0, distance(cameraPosition, vWorld))); p3 = mix(p3, uBrick * (1.0 - 0.18 * j), brick); }
+      if (brick > 0.0) { vec2 b = vWorld.xz * vec2(2.0, 4.0); b.x += 0.5 * mod(floor(b.y), 2.0); float j = max(step(0.93, fract(b.x)), step(0.88, fract(b.y))) * (1.0 - smoothstep(8.0, 30.0, distance(cameraPosition, vWorld))); p3 = mix(p3, mix(uBrick, uPath * vec3(0.74, 0.68, 0.64), road) * (1.0 - 0.18 * j), brick); }
       p3 *= 0.97 + 0.5 * (g.g - 0.33) * 0.2;
       g *= 1.0 - 0.18 * (1.0 - pave) * smoothstep(-0.45, 0.0, d.r); // grass darkens right at the edge
       vec3 c = twoTone(mix(g, p3, pave), n, sunVis(vWorld, n));

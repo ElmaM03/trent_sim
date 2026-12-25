@@ -292,10 +292,9 @@ _new = (WS.UPPER_EDGE + _r[_j + 1:]) if _j < len(_r) / 2 + 2 else ([_r[0]] and W
 decks = [d for d in decks if d.get('own') or d.get('name') or not (d['k'] == 'steps' and any(abs(d['p'][0] - x) < .6 and abs(d['p'][2] - z) < .6 for x, z in ((144.64, -11.36), (118.08, -9.97), (-64.14, 51.95))) or d['k'] == 'path' and any(abs(d['p'][0] - x) < .6 and abs(d['p'][2] - z) < .6 for x, z in ((141.79, -14.2), (121.18, -19.06), (-65.92, 70.91), (-64.58, 42.14), (-63.57, 64.62))))]
 _ramp = _box(-46.6, 60, -43, 78.8); plazas = [((max(polys(g.difference(_ramp)), key=lambda q: q.area) if g.contains(_pt(-50, 90)) else g), h) for g, h in plazas]   # Bata: a brick ramp beside the diagonal steps
 decks.append({'own': 1, 'k': 'path', 'w': 2.9, 'p': [-45.05, 5.44, 70.5, -45, 6.36, 79]})
-_nr = lambda g, h: {'nr': 1} if _box(-76, 39, -27, 110).contains(g.centroid) and h < 7.9 or h == 9.3 else {}   # no metal rails there: court.js draws the real walls and curbs
+_nr = lambda g, h: {'nr': 1} if _box(-76, 39, -27, 110).contains(g.centroid) and h < 7.9 or h in (9.3, 5.12, 1.72) else {}   # no metal rails there: court.js draws the real walls and curbs
 decks = [d for d in decks if not (d['k'] == 'steps' and abs(d['p'][0] + 74.52) < .6 and abs(d['p'][2] - 73.78) < .6)]   # the narrow stair under Bata's walkway: widesteps.py has it full width
-for d in decks:
-    if d['k'] == 'steps' and abs(d['p'][0] + 85.54) < .6 and abs(d['p'][2] + 20.25) < .6: d['w'] = 5.5
+decks = [d for d in decks if not (abs(d['p'][0] + 85.4) < .4 and (abs(d['p'][2] + 20.25) < .6 or d['k'] == 'path' and abs(d['p'][2] - 7.24) < .6))]   # Champlain's broad stair and the brick walk beside the Great Hall: widesteps.py has them full width
 for d in [d for d in decks if d['k'] == 'path' and abs(d['p'][0] - 125.6) < .6 and abs(d['p'][2] + 2.63) < .6]:   # the brick walk south to Chemical Sciences is wider than the rest of its route
     decks.append({**d, 'w': 4.8, 'p': d['p'][:27]}); d['p'] = d['p'][24:]
 for q, y in WS.GROUND:
@@ -362,6 +361,11 @@ own_plazas += [(Polygon([(-199.85, 276.94), (-209.76, 279.97), (-202.31, 273.92)
 # the shed east of Otonabee: the scan outline was turned about 40 degrees (corners from the aerial view)
 for b in blds:
     if b['id'] == 'l286_-66': b['rings'] = [[v for p in [(285.5, -71.9), (290.9, -72.6), (291.7, -62.2), (286.6, -61.1)] for v in p]]
+# the plain building between Champlain's south walk and the Great Hall: three blocks at three roof levels (raw scan), its west side 2 m further east than on the map
+_r = lambda *p: [[round(v, 1) for q in p for v in q]]
+_b = next(b for b in blds if b['id'] == 'w472430247'); _b['rings'] = _r((-93, -14.7), (-86, -14.7), (-86, -1), (-87.3, -1), (-87.3, 19), (-90, 19), (-90, 23.5), (-87.2, 23.5), (-87.2, 27.5), (-92, 27.5), (-92, 11.3), (-93, 11.3)); _b['top'] = 11.4
+blds += [{**_b, 'id': 'w472430247_l', 'top': 5.3, 'lv': 1, 'rings': _r((-98, -20), (-90, -20), (-90, -14.7), (-93, -14.7), (-93, 4.6), (-97, 4.6), (-97, -3), (-98, -3))}, {**_b, 'id': 'w472430247_t', 'top': 13.1, 'rings': _r((-104, 11.5), (-92, 11.5), (-92, 28), (-101, 28), (-101, 24.5), (-104, 24.5))}]
+own_plazas += [(Polygon([(-109.3, -116.9), (-99.5, -116.9), (-99.5, -107.45), (-109.3, -107.45)]), 2.47)]   # Alumni House's garden terrace
 # GO bus stop at Gzowski College: the scan had joined the shelter and a parked coach into one building; keep the shelter's roof
 _bs = lambda s, t: (209.67 + .0384 * s + .9993 * t, 147.55 + .9993 * s - .0384 * t)
 for b in blds:
