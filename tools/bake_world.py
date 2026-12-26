@@ -366,6 +366,7 @@ _r = lambda *p: [[round(v, 1) for q in p for v in q]]
 _b = next(b for b in blds if b['id'] == 'w472430247'); _b['rings'] = _r((-93, -14.7), (-86, -14.7), (-86, -1), (-87.3, -1), (-87.3, 19), (-90, 19), (-90, 23.5), (-87.2, 23.5), (-87.2, 27.5), (-92, 27.5), (-92, 11.3), (-93, 11.3)); _b['top'] = 11.4
 blds += [{**_b, 'id': 'w472430247_l', 'top': 5.3, 'lv': 1, 'rings': _r((-98, -20), (-90, -20), (-90, -14.7), (-93, -14.7), (-93, 4.6), (-97, 4.6), (-97, -3), (-98, -3))}, {**_b, 'id': 'w472430247_t', 'top': 13.1, 'rings': _r((-104, 11.5), (-92, 11.5), (-92, 28), (-101, 28), (-101, 24.5), (-104, 24.5))}]
 own_plazas += [(Polygon([(-109.3, -116.9), (-99.5, -116.9), (-99.5, -107.45), (-109.3, -107.45)]), 2.47)]   # Alumni House's garden terrace
+own_plazas += [(LineString([(-151.8, -77.8), (-150.9, -75.2)]).buffer(1.2), 1.73)]   # the traffic island on West Bank Drive
 # GO bus stop at Gzowski College: the scan had joined the shelter and a parked coach into one building; keep the shelter's roof
 _bs = lambda s, t: (209.67 + .0384 * s + .9993 * t, 147.55 + .9993 * s - .0384 * t)
 for b in blds:

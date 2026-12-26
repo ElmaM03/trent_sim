@@ -104,6 +104,11 @@ export function buildChamplainSouth({ building, material }) {
     K.beam([x0 + .2, 2.35, -27.4], [x1 + .2, 6.05, -20.3], .06, .06, '#2e3335'); for (const [t, y] of [[0, 1.35], [.5, 3.2], [1, 5.05]]) { const x = x0 + .2 + (x1 - x0) * t, z = -27.4 + 7.1 * t; K.beam([x, y, z], [x, y + 1, z], .05, .05, '#2e3335'); }
   }
   for (const [x, z] of [[-142, -91.4], [-141.9, -89.3], [-149.4, -87.5], [-147.6, -85.6]]) { K.prism([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]], .9, 2.2, '#4a4038'); solids.push({ rings: [ringOut([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]])], base: 1.1, top: 2.2 }); } // bollards on the raised crossing
+  // the traffic island on West Bank Drive (outline: aerial view, kerb height: scan), with a low sign simplified to a blank panel
+  const pill = Array.from({ length: 16 }, (_, i) => { const a = -2.8 + i * Math.PI / 7.5 * .9375, [cx, cz] = Math.sin(a - .33) < 0 ? [-151.8, -77.8] : [-150.9, -75.2]; return [cx + Math.cos(a) * 1.2, cz + Math.sin(a) * 1.2]; });
+  K.prism(ringOut(pill), 1, 1.73, '#c9c5ba', '#d8d3c6', PLAIN);
+  for (const x of [-151.65, -150.75]) K.beam([x, 1.7, -76.75], [x, 2.75, -76.75], .08, .08, '#4a4038'); K.prism([[-151.75, -76.8], [-150.65, -76.8], [-150.65, -76.7], [-151.75, -76.7]], 2.1, 2.72, '#e9e6dc');
+  solids.push({ rings: [ringOut([[-151.75, -76.85], [-150.65, -76.85], [-150.65, -76.65], [-151.75, -76.65]])], base: 1.6, top: 2.72 });
   return finish(K, building, rings, material, solids);
 }
 

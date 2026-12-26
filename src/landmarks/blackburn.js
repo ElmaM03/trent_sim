@@ -1,7 +1,7 @@
 // Blackburn Hall and its neighbour, the brick house by the Rowing Club: both from Google Street View (2011 and 2019,
 // looked at only). Outlines: OpenStreetMap; heights: LiDAR. Blackburn is one long storey of grey textured block with a
 // dark roof edge and narrow dark windows under white panels. Bays on the sides Street View does not reach are a guess.
-import { STALLS, EDGES, LOTS, HATCHES, SYMBOLS, ARROWS, BARS } from './marks-data.js';
+import { STALLS, EDGES, LOTS, HATCHES, SYMBOLS, ARROWS, BARS, LINES } from './marks-data.js';
 import { Kit, GLASS, PLAIN, RIB, BOARD, RUBBLE, ringOut } from './kit.js';
 
 const BLOCK = '#98958c', WHITE = '#dedcd3', EDGE = '#3d3a37', ROOF = '#a09c93', PANE = '#3a4045', FRAME = '#2f3133', CONC = '#c2bcb0', RAIL = '#5f8f83', FOOT = '#85827a';
@@ -77,5 +77,6 @@ export function buildRoadLines({ heightAt, material, data, ground }) {
   }
   for (const [x, z, dx, dz, c] of ARROWS) { strip([x - dx, z - dz], [x + dx * .3, z + dz * .3], .12, col(c)); const P = (u, v) => { const X = x - dz * u + dx * v, Z = z + dx * u + dz * v; return [X, heightAt(X, Z) + .05, Z]; }; K.quad(P(-.45, .25), P(.45, .25), P(.02, 1.1), P(-.02, 1.1), [0, 1, 0], col(c)); }
   for (const [ax, az, bx, bz] of BARS) strip([ax, az], [bx, bz], .28, W);
+  for (const [ax, az, bx, bz] of LINES) strip([ax, az], [bx, bz], .07, W);
   return K.mesh(material);
 }
