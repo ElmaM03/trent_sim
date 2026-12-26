@@ -372,6 +372,9 @@ _bs = lambda s, t: (209.67 + .0384 * s + .9993 * t, 147.55 + .9993 * s - .0384 *
 for b in blds:
     if b['id'] == 'l212_147': b['rings'] = [[round(v, 1) for p in ((5.6, -2.4), (5.6, 2.4), (-5.6, 2.4), (-5.6, -2.4)) for v in _bs(*p)]]
 own_plazas += [(Polygon([_bs(*p) for p in ((-6, -2.6), (7.6, -2.6), (7.6, 2.45), (-6, 2.45))]), 6.8), (Polygon([_bs(*p) for p in ((7.6, 1), (9, 1), (9, 3.35), (7.6, 3.35))]), 6.62)]
+# Student Centre: the outside stair and the balcony it leads to (drawn by studentcentre.js)
+decks.append({'own': 1, 'k': 'steps', 'w': 1.6, 'p': [-75.3, 1.95, 188.2, -79.3, 4.35, 188.2, -80.7, 4.35, 188.2, -84.2, 6.75, 188.2]})
+own_plazas.append((Polygon([(-84.4, 184.7), (-84.1, 189.1), (-127.1, 214.4), (-124.4, 209.8), (-90.6, 188.6)]), 6.75))
 W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
