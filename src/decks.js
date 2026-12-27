@@ -20,7 +20,7 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   for (const q of data.plazas) {
-    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y, c: q.c, nr: q.nr, full: !q.own || !!q.s }; if (!q.own) tops.push(t);
+    const rings = q.rings.map(toPts), xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), t = { rings, y: q.y, c: q.c, nr: q.nr, nb: q.nb, full: !q.own || !!q.s }; if (!q.own) tops.push(t);
     grid.add(t, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
   }
   const walls = new Grid(8); for (const [ax, ay, az, bx, by, bz] of data.walls || []) walls.add({ a: V(ax, ay, az), b: V(bx, by, bz) }, Math.min(ax, bx) - 1, Math.min(az, bz) - 1, Math.max(ax, bx) + 1, Math.max(az, bz) + 1);
@@ -79,7 +79,7 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   for (const [ax, ay, az, bx, by, bz] of data.walls || []) { const a = V(ax, ay, az), b = V(bx, by, bz); for (let h = 0; h < 6; h += 1.5) bar(a.clone().setY(ay - h), b.clone().setY(by - h), .35, 1.6, palette.concrete); }
-  for (const { rings, y, c, nr } of tops) {
+  for (const { rings, y, c, nr, nb } of tops) {
     const shape = new THREE.Shape(rings[0].map(p => new THREE.Vector2(p[0], -p[1]))); shape.holes = rings.slice(1).map(r => new THREE.Path(r.map(p => new THREE.Vector2(p[0], -p[1]))));
     add(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y - .02, 0), c ? palette.steps : palette.brick);
     for (const r of rings) for (let i = 0; i < r.length; i++) {
@@ -89,7 +89,7 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
         const P = t => [ax + (bx - ax) * t / n, az + (bz - az) * t / n], [x0, z0] = P(k), [x1, z1] = P(k + 1), g = Math.min(heightAt(x0, z0), heightAt(x1, z1)) - .5;
         if (g < y) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute([x0, g, z0, x1, g, z1, x1, y - .02, z1, x0, g, z0, x1, y - .02, z1, x0, y - .02, z0], 3));
           w.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([nx, 0, nz]).flat(), 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); add(w, palette.base); }
-        if (nr) continue; // its walls are drawn by a landmark
+        if (nr || nb?.some(b => (x0 + x1) / 2 > b[0] && (x0 + x1) / 2 < b[2] && (z0 + z1) / 2 > b[1] && (z0 + z1) / 2 < b[3])) continue; // its walls are drawn by a landmark
         const at = f => [x0 + (x1 - x0) * f, z0 + (z1 - z0) * f], falls = (f, e) => [f + .02, (f + e) / 2, e - .02].every(g => { const [x, z] = at(g); return drop(x + nx * .7, y, z + nz * .7); });
         const put = (f, e) => { const p = at(f), q = at(e); rail(V(p[0] - nx * .15, y, p[1] - nz * .15), V(q[0] - nx * .15, y, q[1] - nz * .15)); };
         if (falls(0, 1)) put(0, 1); else for (let f = 0; f < 4; f++) if (falls(f / 4, (f + 1) / 4)) put(f / 4, (f + 1) / 4); // leave the gap where a bridge or stair arrives

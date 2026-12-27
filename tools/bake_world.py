@@ -283,7 +283,7 @@ import widesteps as WS
 _low = next(i for i, (g, h) in enumerate(plazas) if g.contains(_pt(-56, 65))); _g, _h = plazas.pop(_low)
 _ext = lambda a, b, k: [(a[0] - (b[0] - a[0]) * k, a[1] - (b[1] - a[1]) * k), (b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k)]
 _n, _s = _ext(*WS.SPLIT[:2], 6), _ext(*WS.SPLIT[2:], 6)
-_north = _g.intersection(Polygon(_n + [(_n[1][0], -400), (_n[0][0], -400)])).difference(Polygon([(-90, 30), (-30, 30), (-44.6, 57), (-65.3, 52), (-64.4, 60.8), (-64.4, 64.4), (-66.2, 68), (-62.2, 92.5), (-90, 92.5)])).difference(_box(-90, 30, -30, 52))
+_north = _g.intersection(Polygon(_n + [(_n[1][0], -400), (_n[0][0], -400)])).difference(Polygon([(-90, 30), (-30, 30), (-44.6, 57), (-65.3, 52), (-64.4, 60.8), (-64.4, 64.4), (-67.7, 64.4), (-60.6, 92.2), (-90, 92.2)])).difference(_box(-90, 30, -30, 52))
 plazas += [(max(polys(_north), key=lambda q: q.area), 5.42), (max(polys(_g.intersection(Polygon(_s + [(_s[1][0], 600), (_s[0][0], 600)]))), key=lambda q: q.area), _h)]
 _up = next(i for i, (g, h) in enumerate(plazas) if g.contains(_pt(-60, 33))); _g, _h = plazas[_up]; _r = [tuple(p[:2]) for p in _g.exterior.coords[:-1]]
 _near = lambda x, z: min(range(len(_r)), key=lambda i: (_r[i][0] - x) ** 2 + (_r[i][1] - z) ** 2)
@@ -307,7 +307,11 @@ for (x, z), y in WS.NODES.items(): core[round((z - Z0) / STEP), round((x - X0) /
 decks.append({'k': 'path', 'w': 3, 'p': [-46.4, 5.42, 69, -43.6, round(max(5.0, float(core[int(round((70 - Z0) / STEP)), int(round((-42 - X0) / STEP))])), 2), 69.8]})
 _step = lambda s: [(Polygon(q).buffer(.02), h) for q, h in bands(*s)]
 from forecourt import bands
-own_plazas = [(Polygon([(-74.65, 70.1), (-72.1, 70.1), (-72.1, 75.6), (-74.65, 75.6)]), 7.42)] + [(Polygon(q).buffer(.02), h) for q, h in FC_FLOORS] + [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
+own_plazas = [(Polygon([(-74.85, 50.2), (-65.5, 50.2), (-66.1, 54), (-66.7, 57), (-67.5, 59.7), (-72.1, 59.7), (-72.1, 81.5), (-74.85, 81.5)]), 7.42)]   # Bata: the upper landing and the walkway on columns, open underneath (court.js draws both)
+_sw = round(float(core[round((146 - Z0) / STEP), round((-84 - X0) / STEP)]) + .8, 2); print('Bata south-west door', _sw)   # its south-west door: landing, five steps, ramp (bata.js)
+own_plazas = own_plazas + [(Polygon([(-80, 142.9), (-76, 142.9), (-76, 145.4), (-78.7, 145.4), (-78.7, 148.6), (-80, 148.6)]), _sw)] + [(Polygon([(-80 - .3 * i, 145), (-80 - .3 * i, 148.6), (-80.3 - .3 * i, 148.6), (-80.3 - .3 * i, 145)]), round(_sw - .16 * (i + 1), 2)) for i in range(4)]
+decks += [{'own': 1, 'k': 'path', 'w': 1.3, 'p': [-79.45, _sw, 148.4, -79.45, round(_sw - .35, 2), 156.5]}, {'own': 1, 'k': 'path', 'w': 1.5, 'p': [-76, 2.5, 81.5, -80.3, 1.9, 86.2]}, {'own': 1, 'k': 'path', 'w': 8.4, 'p': [-70.85, 8.11, 47.6, -71.3, 7.42, 50.4]}]
+own_plazas = own_plazas + [(Polygon(q).buffer(.02), h) for q, h in FC_FLOORS] + [(Polygon(_O(_deck), [_O(_hole)]), 7.08), (Polygon(_O(_hole[:3] + [(173, 21.4)] + _hole[6:])), 2.35)]
 _gz = lambda u, v: (110.3 + .99956 * u + .02967 * v, 90.3 - .02967 * u + .99956 * v)   # Gzowski College, north slab: the floor of the passage under it
 own_plazas.append((Polygon([_gz(*p) for p in ((25.4, -13.55), (38.9, -13.55), (38.9, -1), (25.4, -1))]), 6.86))
 own_plazas.append((Polygon([(185.4, 88.3), (200.4, 88), (200.4, 94.5), (185.4, 94.5)]), 6.96))   # and of the one under its east slab
@@ -375,7 +379,7 @@ own_plazas += [(Polygon([_bs(*p) for p in ((-6, -2.6), (7.6, -2.6), (7.6, 2.45),
 # Student Centre: the outside stair and the balcony it leads to (drawn by studentcentre.js)
 decks.append({'own': 1, 'k': 'steps', 'w': 1.6, 'p': [-75.3, 1.95, 188.2, -79.3, 4.35, 188.2, -80.7, 4.35, 188.2, -84.2, 6.75, 188.2]})
 own_plazas.append((Polygon([(-84.4, 184.7), (-84.1, 189.1), (-127.1, 214.4), (-124.4, 209.8), (-90.6, 188.6)]), 6.75))
-W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h)} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
+W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h), **({'nb': [[-106.5, 33.6, -62, 51], [-54, 30, -46, 42.5]]} if g.contains(_pt(-60, 33)) else {})} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 from collections import Counter

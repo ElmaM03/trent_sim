@@ -2,7 +2,7 @@
 // corners. The turned square's four points are stacked bands of window under deep dark eaves; between them stand
 // blind walls of rubble concrete. Fins on the plaza and river sides, a sloping skylight and a tower on the roof.
 // Outline: OpenStreetMap, checked against LiDAR. Heights: LiDAR (roof 17.6, tower 25) and the original section (four 12 ft floors).
-import { Kit, offset, RUBBLE, BOARD, GLASS, PLAIN } from './kit.js';
+import { Kit, offset, ringOut, RUBBLE, BOARD, GLASS, PLAIN } from './kit.js';
 
 const STONE = '#b1aea6', SMOOTH = '#c7c4bc', EAVE = '#6d6257', EAVE_TOP = '#8b8378', GLAZE = '#4f5653', FRAME = '#4a4038', ROOF = '#b3ab9d', DARK = '#3a3d3b';
 const ROOF_Y = 17.6, FLOORS = [2.95, 6.6, 10.25, 13.9];
@@ -79,5 +79,33 @@ export function buildBata({ heightAt, material }) {
   K.ledge(wing.slice(5, 8), -.6, 1.5, WY - .35, WY + .15, SMOOTH, { kind: BOARD, top: ROOF });
   K.prism([[-76.3, 109.9], [-84.4, 110], [-84.5, 119.4], [-77, 119.5]], foot, 9.1, STONE, ROOF, RUBBLE);
   K.prism([[-90.2, 134.2], [-87.7, 131.5], [-80, 138.6], [-81.6, 137.1], [-87.1, 137.3]], foot, 6.8, STONE, ROOF, RUBBLE);
-  return K.mesh(material);
+  K.ledge([[-81.7, 137.2], [-87.1, 137.4], [-90.3, 134.2], [-88.4, 132.2]], 0, .28, 1, 6.9, '#9c5a34', { top: '#b87440', kind: RUBBLE }); // the creeper on it, in autumn colour
+
+  // --- doors and the parts round them: Street View (2011) and a visitor's 360 photo (2018)
+  const at = (a, b, u, d = 0) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = Kit.out(a, b); return [a[0] + (b[0] - a[0]) * u / L + o[0] * d, a[1] + (b[1] - a[1]) * u / L + o[2] * d]; };
+  const doors = (a, b, u0, u1, y, n, push = .08, h = 2.25) => { // n glass leaves with frames and handles
+    K.glazing(at(a, b, u0), at(a, b, u1), y, y + h, { glass: '#39464a', frame: '#23292a', bay: (u1 - u0) / n, push }); const w = (u1 - u0) / n;
+    for (let i = 0; i < n; i++) { const p = at(a, b, u0 + w * (i + (i % 2 ? .16 : .84)), push + .1); K.beam([p[0], y + .8, p[1]], [p[0], y + 1.3, p[1]], .04, .04, '#d5d2c8'); }
+  };
+  doors(P(-1), P(0), 7.7, 11.3, 6.36, 4); doors(P(0), P(1), 1, 4.4, 6.36, 4); // from the plaza, at the glass corner
+  // the end of the covered walkway: the wing's roof reaches over it, glass doors behind
+  K.prism([[-75.2, 79], [-69.6, 79], [-69.6, 81.8], [-75.2, 81.8]], 9.55, 10.15, SMOOTH, ROOF, BOARD); K.glazing([-72.1, 81.36], [-74.7, 81.44], 7.42, 9.55, { glass: DARK, frame: FRAME, bay: 1.3, push: -.0 });
+  doors([-72.1, 81.36], [-74.7, 81.44], .1, 2.5, 7.42, 2, -.1); doors([-74.7, 81.44], [-72.1, 81.36], .1, 2.5, 7.42, 2, .12);
+  K.glazing([-75.12, 81.6], [-75.12, 79.1], 8.5, 9.55, { glass: GLAZE, frame: FRAME, bay: 1.25 });
+  // the lantern on the wing's roof
+  { const [x0, x1, z0, z1, y] = [-77.8, -74.3, 86.4, 89.7, WY], r = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; r.forEach((a, i) => K.glazing(a, r[(i + 1) % 4], y, y + 1.6, { glass: '#8a9994', frame: '#5b3a34', bay: 1.2 }));
+    const e = .75, R = [[x0 - e, z0 - e], [x1 + e, z0 - e], [x1 + e, z1 + e], [x0 - e, z1 + e]], c = [(x0 + x1) / 2, y + 2.65, (z0 + z1) / 2]; R.forEach((a, i) => { const b = R[(i + 1) % 4]; K.tri([a[0], y + 1.6, a[1]], [b[0], y + 1.6, b[1]], c, [(a[0] + b[0]) / 2 - c[0], 1.5, (a[1] + b[1]) / 2 - c[2]], '#5f6a68'); }); K.cap(R, y + 1.6, '#7d6a55', PLAIN, -1); }
+  // the south-west entrance: a tall slot of glass, five steps between a fin wall and the corner, a canopy, and a ramp with a rail
+  const solids = [], block = (r, base, top) => solids.push({ rings: [ringOut(r)], base, top }), box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const F = 2.47, G = F - .8, A = P(26), B = P(27); K.glazing(A, B, F + 2.6, ROOF_Y - .6, { glass: GLAZE, frame: FRAME, bay: 1.9, bars: FLOORS.slice(1), push: .05 }); doors(A, B, .1, 1.8, F, 2, .08, 2.4);
+  K.prism([[-80.1, 143], [-76.2, 143], [-76.2, 145.2], [-78.9, 145.2], [-78.9, 148.6], [-80.1, 148.6]].map(p => p), G - .6, F, SMOOTH, '#cdc6b8', BOARD);
+  for (let i = 0; i < 4; i++) K.prism(box(-80.4 - .3 * i, 145, -80.1 - .3 * i, 148.6), G - .6, F - .16 * (i + 1), SMOOTH, '#cdc6b8');
+  K.prism(box(-81.9, 144.65, -80.2, 144.95), G - .5, F + 2.9, SMOOTH, SMOOTH, BOARD); block(box(-81.9, 144.65, -80.2, 144.95), 1, F + 2.9); K.prism(box(-81.6, 143.4, -77, 147.6), F + 2.55, F + 2.8, SMOOTH, EAVE_TOP, BOARD);
+  K.quad([-80.1, F, 148.4], [-78.85, F, 148.4], [-78.85, F - .35, 156.5], [-80.1, F - .35, 156.5], [0, 1, 0], '#cdc6b8'); K.quad([-80.1, F, 148.4], [-80.1, F - .35, 156.5], [-80.1, 0, 156.5], [-80.1, 0, 148.4], [-1, 0, 0], SMOOTH); K.quad([-78.85, F, 148.4], [-78.85, F - .35, 156.5], [-78.85, 0, 156.5], [-78.85, 0, 148.4], [1, 0, 0], SMOOTH);
+  for (const x of [-80.05, -78.9]) { const z0 = x < -79 ? 148.6 : 150.4, n = 4, y = z => F - .35 * Math.max(0, z - 148.4) / 8.1; for (let i = 0; i <= n; i++) { const z = z0 + (156.4 - z0) * i / n; K.beam([x, y(z), z], [x, y(z) + 1, z], .06, .06, '#2e3335'); }
+    for (const h of [.55, 1]) K.beam([x, y(z0) + h, z0], [x, y(156.4) + h, 156.4], .06, .06, '#2e3335'); block(box(x - .05, z0, x + .05, 156.4), 0, F + .9); }
+  K.beam([-76.2, F - .02, 142.95], [-80.1, F - .02, 142.95], .08, .08, SMOOTH); for (const h of [.55, 1]) K.beam([-80.05, F + h, 143], [-80.05, F + h, 144.6], .06, .06, '#2e3335'); block(box(-80.1, 143, -80, 144.65), 0, F + 1); for (const h of [.55, 1]) K.beam([-80.05, F + h, 143.05], [-78.4, F + h, 143.05], .06, .06, '#2e3335'); block(box(-80.1, 143, -78.3, 143.1), 0, F + 1);
+  // the stacked-block wall round the lawn on the west side
+  const LAWN = [[-90.2, 133.4], [-93.4, 133.2], [-97, 130.5], [-101, 126.8], [-102.5, 124.3], [-102.3, 122], [-100.6, 120.2]]; LAWN.slice(1).forEach((b, i) => { const a = LAWN[i], y = Math.max(heightAt(...a), heightAt(...b)), d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d), o = [-d[1] / L * .2, d[0] / L * .2]; const r = [[a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]], [b[0] + o[0], b[1] + o[1]], [a[0] + o[0], a[1] + o[1]]]; K.prism(r, y - 1, y + .5, '#8f8b84', '#a5a198', RUBBLE); block(r, y - 1, y + .5); });
+  const m = K.mesh(material); m.userData.solids = solids; return m;
 }

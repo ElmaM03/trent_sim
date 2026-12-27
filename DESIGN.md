@@ -111,7 +111,7 @@ Code: `src/landmarks/` (`kit.js` holds shared shapes). About 140,000 triangles a
 | Landmark | Measured | From photos and drawings | Inferred |
 |---|---|---|---|
 | Faryon Bridge | deck line and height (LiDAR) | leg shape, steel panels, curved lamps (Trent heritage site); 182 ft span | leg thickness, exact footing and lamp spots |
-| Bata Library | outline, roof 17.6 m, tower 25 m, skylight slope (LiDAR) | eight corners, window bands, eaves, fins (OAA plan, section and river photo; Trent archive plaza photo) | west side details, window spacing, door positions |
+| Bata Library | outline, roof 17.6 m, tower 25 m, skylight slope (LiDAR) | eight corners, window bands, eaves, fins (OAA plan, section and river photo; Trent archive plaza photo) | window spacing, exact door sizes |
 | University Court | walkway and wedge heights (LiDAR) | fins under the walkway (Trent archive plaza photo) | fin spacing; you cannot walk on top yet |
 | Student Centre | outline, two roof levels, ground heights (LiDAR); walks, patios, stalls (aerial view) | folded concrete, glass, balcony (architects' elevations, ArchDaily photos); every door, the recessed main entrance, west court, porch and outside stair (architects' ground floor plan) | mullion and fin spacing, door handles, height of the west court's wall |
 | Athletics Centre | Outline (OSM), roof levels (LiDAR) | Copper box, glass lobby and loft, tan block walls, canopy, rowing wing, roof plant (Tom Arban photos and architects' sections, ArchDaily 117443, 2010) | North and east walls, small windows, exact mullion spacing |
@@ -199,7 +199,16 @@ Every building and area on the list was compared with Google Street View from th
 - **Lamps** (`lamps.js`): curled globe lamps on roads and paths, taller single or twin lights in lots. Each has a small solid, and trees the scan mistook for them are cleared. Lamps that belong to a building stay in that building's file.
 - **Bata's ledges** (`court.js`, `tools/widesteps.py`): one continuous wall line round the big stairs, walkway, ramp and diagonal steps, from ClassFind photos and the LiDAR.
 - **Symbols, stripes, arrows:** `HATCHES`, `SYMBOLS`, `ARROWS` and `BARS` in `marks-data.js`, read by hand off the aerial view (23 accessible stalls, 36 striped areas, 14 arrows, 5 stop lines). Stripe angle and spacing inside each area are generic, and which way a symbol faces follows its stall. Paint hidden by cars or trees is missing.
-- **Bata's passage:** the flight under the walkway leads from the lower plaza (5.4 m) down to the parking lot (about 2 m), levels from the raw LiDAR points. Its rails and side walls are guessed.
+- **Bata's passage:** replaced on December 27, see below.
 - **Raised floors are solid from the side:** `under()` in `decks.js`. `player.js` tests it at the height of the ground you would step onto, not your current height, or you can climb a slope into a floor. Low walls count too. Any new drawn floor above the terrain needs an `own_plazas` entry in `bake_world.py`, or feet sink through it.
 - **Distances:** all 45 buildings over 70 m2 were compared with the 2025 LiDAR surface by sliding one over the other in 0.5 m steps (33 fit within 1 m; the other 12 were checked by eye on the aerial view, and one, the shed `l286_-66`, was turned about 40 degrees and is fixed).
 - **Guessed:** which way some lamps lean, and lamps hidden under trees may be missing.
+
+## Bata's entrances, open walkway and fences (December 27, 2026)
+- **Sources (looked at only):** Google's own Street View here is from July 2011. Newer visitor 360 photos: upper plaza May 2016, Faryon Bridge October 2016, lower plaza July 2018. Nothing newer found near Bata.
+- **Walkway** (`walkway()` in `court.js`): a deck at 7.42 on two rows of columns 3.4 m apart, open below. One flight runs from the lower plaza (5.42) to a landing at 2.5, then three low steps and a brick ramp to the street.
+- **Upper landing:** flat at 7.42 with an open space under it. The 2025 scan shows it about 1 m lower and rough, probably mid-repair; the photos, the aerial view and the walls beside it agree on 7.42.
+- **Fences:** plaza rails inside a plaza's `nb` boxes (set in `bake_world.py`) are skipped by `decks.js`; `court.js` draws the concrete parapets and the black picket fence there. Handrails run the full length of each flight.
+- **Doors** (`bata.js`): the plaza corner, the walkway's south end, and the south-west entrance with steps and a ramp. The campus store front is in `court.js`.
+- **Guessed:** door sizes, the ramp's length, the closed room under the landing, the store's side walls, the colours of the plaques.
+- **Known:** one mapped path stops at (-75.1, 74) because the map line runs through a real column; you walk round it.
