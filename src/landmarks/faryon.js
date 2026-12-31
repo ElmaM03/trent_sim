@@ -1,9 +1,9 @@
 // Faryon Bridge (1968): one shallow leap over the Otonabee. A thin deck, deeper toward the banks, on pairs of slanted
-// concrete legs, with slender columns behind them. Dark steel parapet panels and curved lamps with white globes.
+// concrete legs, with slender columns behind them. Parapet panels in the deck's grey and curved lamps with white globes.
 // Deck line and heights: LiDAR. Leg positions: the published 182 ft span, centred on the measured high point.
 import { Kit, BOARD, PLAIN } from './kit.js';
 
-const CONCRETE = '#cbbfac', PALE = '#d8cdba', STEEL = '#5b6066', DARK = '#3f4347', GLOBE = '#fbf6e8';
+const CONCRETE = '#cbbfac', PALE = '#cfcac0', SIDE = '#c6c2b9', EDGE = '#b0ada6', DARK = '#3f4347', GLOBE = '#fbf6e8';
 
 export function buildFaryon({ building, heightAt, material }) {
   const { p, w } = building.deck, K = new Kit(), pts = [];
@@ -38,11 +38,11 @@ export function buildFaryon({ building, heightAt, material }) {
     const s = L * i / N + gap, e = L * (i + 1) / N - gap, y0 = deck(s), y1 = deck(e), out = [side[0] * o, .15, side[1] * o], P = (q, y, t, h) => at(q, o * (w / 2 - .1 + t), y + h);
     for (const [t, k] of [[.13, 1], [0, -1]]) {
       const f = out.map(v => v * k);
-      K.quad(P(s, y0, t - .05, .1), P(e, y1, t - .05, .1), P(e, y1, t + .07, .62), P(s, y0, t + .07, .62), f, STEEL); K.quad(P(s, y0, t + .07, .62), P(e, y1, t + .07, .62), P(e, y1, t - .06, 1.12), P(s, y0, t - .06, 1.12), f, STEEL);
+      K.quad(P(s, y0, t - .05, .1), P(e, y1, t - .05, .1), P(e, y1, t + .07, .62), P(s, y0, t + .07, .62), f, SIDE); K.quad(P(s, y0, t + .07, .62), P(e, y1, t + .07, .62), P(e, y1, t - .06, 1.12), P(s, y0, t - .06, 1.12), f, SIDE);
     }
-    K.beam(P(s, y0, .01, 1.13), P(e, y1, .01, 1.13), .24, .05, DARK);
-    for (const q of [s, e]) K.quad(P(q, deck(q), -.05, .1), P(q, deck(q), .08, .1), P(q, deck(q), .07, 1.12), P(q, deck(q), -.06, 1.12), [d[0] * (q === s ? -1 : 1), 0, d[1] * (q === s ? -1 : 1)], DARK);
-    K.beam(P(s - gap, deck(s - gap), .02, 0), P(s - gap, deck(s - gap), .02, 1.16), .14, .14, DARK);
+    K.beam(P(s, y0, .01, 1.13), P(e, y1, .01, 1.13), .24, .05, EDGE);
+    for (const q of [s, e]) K.quad(P(q, deck(q), -.05, .1), P(q, deck(q), .08, .1), P(q, deck(q), .07, 1.12), P(q, deck(q), -.06, 1.12), [d[0] * (q === s ? -1 : 1), 0, d[1] * (q === s ? -1 : 1)], EDGE);
+    K.beam(P(s - gap, deck(s - gap), .02, 0), P(s - gap, deck(s - gap), .02, 1.16), .14, .14, EDGE);
   }
   for (let i = 0; i < 5; i++) { // lamps: a post that curls over the walkway, white globe at the end
     const s = L * (i + .5) / 5, y = deck(s), o = w / 2 + .12, arc = Array.from({ length: 9 }, (_, k) => { const a = Math.PI * k / 8; return at(s, o - .55 + .55 * Math.cos(a), y + 3.7 + .55 * Math.sin(a)); });

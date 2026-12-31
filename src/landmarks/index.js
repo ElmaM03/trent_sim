@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { palette, paint, solidMaterial } from '../look.js';
 
+import { Kit } from './kit.js';
 import { buildBata } from './bata.js';
 import { buildStudentCentre } from './studentcentre.js';
 import { buildAthletics } from './athletics.js';
@@ -58,7 +59,7 @@ export const bridgeKey = d => d.name || `${Math.round(d.p[0])},${Math.round(d.p[
 
 export function buildLandmarks(buildings, heightAt, data, ground) {
   const records = [...buildings.records, ...data.decks.filter(d => BRIDGES[bridgeKey(d)]).map(d => ({ id: bridgeKey(d), deck: d })), ...Object.keys(PLACES).map(id => ({ id }))];
-  const material = solidMaterial({ LANDMARK: 1, CROWD: 1 }), group = new THREE.Group(), built = [], clear = [];
+  const material = solidMaterial({ LANDMARK: 1, CROWD: 1 }), group = new THREE.Group(), built = [], clear = []; Kit.ground = heightAt;
   for (const rec of records) {
     const build = LANDMARKS[rec.id] || BRIDGES[rec.id] || PLACES[rec.id];
     if (!build) continue;

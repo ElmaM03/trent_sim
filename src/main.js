@@ -16,6 +16,7 @@ import { createMap } from './map.js';
 import { createTitle } from './title.js';
 import { U } from './look.js';
 import { makeDetail, makeCanopy } from './surface.js';
+import { createMaterials } from './materials.js';
 import { createMirrors } from './reflect.js';
 import { createPost } from './post.js';
 import { createParticles } from './particles.js';
@@ -42,18 +43,22 @@ async function main() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .3, 9000);
   const shadow = createShadow(touch ? 1536 : 3072, touch ? 75 : 140);
   bar(.45, 'Shaping the ground'); await tick();
-  const field = makeHeightField(data.core, core, data.flats), { heightAt } = field, ground = paintGround(data, field, trees16, pave, renderer, touch);
-  makeDetail(renderer); const canopyAt = makeCanopy(data, field, trees16, touch); renderer.info.autoReset = false; if (touch) U.uSoft.value = 0;
+  const field = makeHeightField(data.core, core, data.flats, data.plazas), { heightAt } = field, ground = paintGround(data, field, trees16, pave, renderer, touch);
+  makeDetail(renderer); const materials = createMaterials(renderer, touch); const canopyAt = makeCanopy(data, field, trees16, touch); renderer.info.autoReset = false; if (touch) U.uSoft.value = 0;
   const terrain = buildTerrain(field, ground, data.outer, outer), decks = buildDecks(data, heightAt, BRIDGES);
   bar(.6, 'Raising the buildings'); await tick();
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS))), landmarks = buildLandmarks(buildings, heightAt, data, ground);
   bar(.8, 'Planting the trees'); await tick();
-  const trees = buildTrees(trees16, data, heightAt, buildings, ground, landmarks.clear), sky = buildSky(renderer), grass = buildGrass(field, ground, touch); if (touch) trees.range = 30;
+  const trees = buildTrees(trees16, data, heightAt, buildings, ground, landmarks.clear, decks.deckAt), sky = buildSky(renderer), grass = buildGrass(field, ground, touch); if (touch) { trees.range = 20; trees.reach = 60; }
   const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, under: decks.under, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
   scene.add(terrain.group, decks.mesh, buildings.group, landmarks.group, trees.group, sky.mesh, player.rig, grass.mesh);
   const crowd = createCrowd({ data, player, heightAt, small: touch }), bits = createParticles({ grass, canopyAt, ground, small: touch }), post = createPost(renderer, touch); scene.add(crowd.mesh, bits.group);
   const mirrors = createMirrors({ renderer, scene, field, ground, heightAt, trees, small: touch });
   terrain.group.traverse(o => { o.renderOrder = 1; }); sky.mesh.renderOrder = 2; // ground and sky go last, so nothing hidden behind a wall or a blade of grass is ever shaded
+  // Nearest first, so what stands behind a wall is never shaded. The big models all sit at the origin, so go by the near side of each one's bounds.
+  const ball = new THREE.Sphere(), reach = new Map(); let eye = camera.position; renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || near(a.object) - near(b.object) || a.id - b.id);
+  const near = o => { let d = reach.get(o); if (d === undefined) { const s = o.boundingSphere || (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); d = Math.max(0, ball.copy(s).applyMatrix4(o.matrixWorld).distanceToPoint(eye)); reach.set(o, d); } return d; };
+  scene.updateMatrixWorld(true); for (const o of [terrain.group, decks.mesh, buildings.group, landmarks.group, trees.group, grass.mesh]) o.updateMatrixWorld = () => {}; // none of these ever move
   const hide = [terrain.group, sky.mesh, player.rig, grass.mesh, crowd.mesh, bits.group];
   const home = data.decks.find(d => d.name === 'Faryon Bridge')?.p; // start on the bridge between the two banks
   player.go(home ? home[66] : 0, home ? home[68] : 0); player.look(2.05, -.12); player.state.yaw = 2.05; // on the east half, looking along the bridge to the West Bank and Bata Library
@@ -80,7 +85,7 @@ async function main() {
 
   const spot = { x: 0, z: 0 };
   const frame = dt => {
-    renderer.info.reset();
+    renderer.info.reset(); reach.clear(); materials.step(dt); // one thin strip of the sharp textures a frame, then a slow fade
     if (title.on) title.update(dt); else player.update(dt);
     const fc = window.toolkit?.freeCam; if (fc) { if (fc.fov) { camera.fov = fc.fov; camera.updateProjectionMatrix(); } camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     sky.update(camera.position); const now = performance.now() / 1000 % 3600; terrain.update(now); grass.update(player.pos, now); trees.time.value = now;
@@ -93,12 +98,13 @@ async function main() {
   // the browser itself is holding the frame rate down (battery saver, say), so put everything back.
   const soft0 = U.uSoft.value, q0 = post.quality, steps0 = post.u.uSteps.value; let late = 0, count = 0, stage = 0, before = 0, sum = 0;
   const STEPS = [() => { sharp = .75; resize(); }, () => { post.quality = Math.min(q0, 1); post.u.uSteps.value = 6; U.uSoft.value = 0; }, () => { mirrors.enabled = false; }, () => { post.quality = 0; sharp = .6; resize(); }];
-  const relax = ms => { if (document.hidden || ms > 400) return; count++; sum += ms; if (ms > 22) late++; if (count < 180 && sum < 4000) return;
+  const relax = ms => { if (document.hidden || ms > 400 || materials.progress < 1) return; // drawing the textures is passing work, not a slow computer
+    count++; sum += ms; if (ms > 22) late++; if (count < 180 && sum < 4000) return;
     const mean = sum / count, share = late / count; count = late = sum = 0; if (stage < 0 || !stage++) return; // the first few seconds are loading
     if (share < .3) { stage = Math.max(1, stage - 1); return; } if (!before) before = mean;
     if (stage - 2 < STEPS.length) STEPS[stage - 2](); else { if (mean > before * .9) { sharp = 1; resize(); post.quality = q0; post.u.uSteps.value = steps0; U.uSoft.value = soft0; mirrors.enabled = true; } stage = -1; } };
   const info = { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, talk, post, mirrors, U }); console.info('built', info);
+  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, talk, post, mirrors, materials, U }); console.info('built', info);
   let last = performance.now(); renderer.setAnimationLoop(t => { frame(Math.min(.1, Math.max(0, t - last) / 1000)); relax(t - last); last = t; });
   clearTimeout(slow); bar(1, ''); title.ready(); if (new URLSearchParams(location.search).has('play')) title.start(); // ?play skips the title while testing
 }

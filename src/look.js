@@ -31,6 +31,7 @@ export const U = {
   uDetail: { value: null }, uCanopy: { value: null }, uCanopyR: { value: new THREE.Vector4(0, 0, 1, 1) }, uEnv: { value: null }, uShadowD: { value: null }, uSoft: { value: 1 }, uFine: { value: 1 },
   uMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4(0, 1, 0, 1e6) }, uMir2: { value: null }, uMir2M: { value: new THREE.Matrix4() }, uMir2P: { value: new THREE.Vector4(0, 1, 0, 1e6) },
   uMen: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) }, uMenN: { value: 0 },
+  uAlb: { value: null }, uAlbHi: { value: null }, uNrm: { value: null }, uNrmHi: { value: null }, uSharp: { value: 0 }, uRich: { value: 1 }, // materials.js
   uSkyTop: { value: lin(palette.skyTop) }, uSkyMid: { value: lin(palette.skyMid) }, uSunColor: { value: lin(palette.sun) },
 };
 
@@ -51,6 +52,13 @@ float body(vec3 p, vec3 man) { // a person's own shadow: legs, body, then a roun
   float h = (y - 1.62) / 0.23, w = y > 1.42 ? 0.18 * sqrt(max(0.0, 1.0 - h * h)) : mix(0.13, 0.25, smoothstep(0.6, 0.95, y)) - 0.1 * smoothstep(1.28, 1.42, y), s = 0.015 + 0.03 * k; // softer the further it falls
   return smoothstep(w - s, w + s, length(m - k * uSunDir.xz));
 }
+float people(vec3 p, vec3 n) {
+  float v = body(p, uMan);
+  #ifdef CROWD
+  if (n.y > 0.6) for (int i = 0; i < uMenN; i++) v *= body(p, uMen[i]);
+  #endif
+  return v;
+}
 // Soft sun shadows: look for what blocks the sun, and blur more the further away it is. A step stays crisp, a treetop is soft.
 float sunVis(vec3 p, vec3 n) {
   #ifdef QUICK
@@ -68,15 +76,11 @@ float sunVis(vec3 p, vec3 n) {
       for (int i = 0; i < 6; i++) { float a = float(i) * 2.4 + 0.6, r = sqrt((float(i) + 0.5) / 6.0) * 1.1; vec2 o = vec2(cos(a), sin(a)) * r; float b = 1.0 - texture(uShadowD, q.xy + o / size).r, z = q.z + dot(o, g); if (b < z - 0.0007) { sum += z - b; c += 1.0; } }
       deep = c > 5.5; pen = c > 0.0 ? clamp(sum / c * 899.0 * 0.055, 0.09, 1.0) : 0.10; pen = mix(0.10, pen, smoothstep(0.0, 3.5, c)); if (c > 0.0) N = 10; // open sun and deep shade are settled already; only edges need the full blur
     }
-    v = 0.0;
-    if (!deep) for (int i = 0; i < N; i++) { float a = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(N)) * pen; vec2 o = vec2(cos(a), sin(a)) * r; v += texture(uShadow, vec3(q.xy + o / size, q.z + dot(o, g))); }
+    v = 0.0; float mid = deep || N == 10 ? 0.0 : texture(uShadow, q); // nothing near blocks the sun: one filtered read settles it, unless it finds an edge
+    if (mid > 0.999) v = float(N); else if (!deep) for (int i = 0; i < N; i++) { float a = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(N)) * pen; vec2 o = vec2(cos(a), sin(a)) * r; v += texture(uShadow, vec3(q.xy + o / size, q.z + dot(o, g))); }
     v = mix(smoothstep(0.04, 0.96, v / float(N)), 1.0, smoothstep(0.8, 1.0, edge));
   }
-  v *= body(p, uMan);
-  #ifdef CROWD
-  if (n.y > 0.6) for (int i = 0; i < uMenN; i++) v *= body(p, uMen[i]);
-  #endif
-  return v;
+  return v * people(p, n);
 }
 // Ambient occlusion baked from the tree scan and the building outlines: less sky light under crowns and beside walls
 float canopy(vec3 p) { vec2 c = texture(uCanopy, (p.xz - uCanopyR.xy) / uCanopyR.zw).rg; return (1.0 - 0.34 * smoothstep(0.05, 0.9, c.r)) * (1.0 - 0.30 * c.g); }
@@ -120,6 +124,54 @@ vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
 }
 float rim(vec3 n, vec3 p) { float f = 1.0 - max(dot(n, normalize(cameraPosition - p)), 0.0); return smoothstep(0.62, 0.70, f) * smoothstep(-0.3, 0.5, dot(n, uSunDir)); }`;
 
+// What a wall is made of (materials.js), and what the weather has done to it. Shared by the landmarks, the ordinary buildings and the walkways.
+export const WALL = /* glsl */`
+uniform mediump sampler2DArray uAlb, uAlbHi, uNrm, uNrmHi; uniform float uSharp, uRich; vec3 gDX, gDY; // gDX, gDY: set at the top of main()
+const float TILE[9] = float[9](2.4, 2.4, 2.5, 2.0, 2.4, 2.0, 2.0, 2.4, 2.0), DEEP[9] = float[9](0.0, 0.030, 0.0, 0.014, 0.0, 0.0, 0.020, 0.012, 0.016), SHINE[9] = float[9](0.20, 0.22, 0.20, 0.25, 0.25, 0.45, 0.10, 0.15, 0.15);
+const vec2 UNIT[9] = vec2[9](vec2(0.0), vec2(0.0), vec2(4.0, 10.0), vec2(10.0, 15.0), vec2(0.0), vec2(0.0), vec2(0.0), vec2(6.0, 6.0), vec2(7.0, 1.0)); // brick and block may only shift by whole units
+struct Surf { vec3 col, n; float rough, ao, h; };
+float hash1(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+vec4 pick(sampler2DArray a, sampler2DArray b, vec2 uv, vec2 dx, vec2 dy, float L) { vec4 c = textureGrad(a, vec3(uv, L), dx, dy); return uSharp > 0.0 ? mix(c, textureGrad(b, vec3(uv, L), dx, dy), uSharp) : c; }
+vec2 shift(float i, vec2 unit) { vec2 o = fract(i * vec2(0.618034, 0.754878) + 0.37); return unit.x > 0.0 ? floor(o * unit) / unit : o; }
+// wear.x: metres above the ground, wear.y: metres below the top edge of this piece of wall, wear.z: how wide the piece is
+Surf wall(vec3 base, vec3 n, vec3 p, int L, vec3 wear, bool turn) {
+  vec3 t = abs(n.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-n.z, 0.0, n.x)), b = cross(t, n); vec2 m = vec2(dot(p, t), dot(p, b)), dx = vec2(dot(gDX, t), dot(gDX, b)), dy = vec2(dot(gDY, t), dot(gDY, b)), face = m;
+  if (turn) { m = m.yx; dx = dx.yx; dy = dy.yx; vec3 q = t; t = b; b = q; }
+  float s = 1.0 / TILE[L], l = float(L), dist = distance(cameraPosition, p); vec2 uv = m * s; dx *= s; dy *= s;
+  float big = textureLod(uDetail, vec3(face * 0.021 + n.xz * 3.7, 1.0), 4.0).b; // slow noise over tens of metres: tone, and where the pattern shifts
+  float k = big * 15.0, i = floor(k), f = fract(k), w = smoothstep(0.45, 0.55, f); vec2 o = shift(i, UNIT[L]);
+  if (uRich > 0.5 && DEEP[L] > 0.0 && dist < 14.0) { vec3 v = normalize(cameraPosition - p); float h = pick(uAlb, uAlbHi, uv + (w < 0.5 ? o : shift(i + 1.0, UNIT[L])), dx, dy, l).a; uv += vec2(dot(v, t), dot(v, b)) / max(dot(v, n), 0.35) * (h - 0.6) * DEEP[L] * s * (1.0 - smoothstep(8.0, 14.0, dist)); } // joints and stones really recede
+  bool near = dist < 42.0; if (!near) { if (w > 0.5) o = shift(i + 1.0, UNIT[L]); w = 0.0; }
+  vec4 A, N = vec4(0.5, 0.5, 0.8, 0.92); if (!near) A = pick(uAlb, uAlbHi, uv, dx, dy, l); else if (w < 1.0) { A = pick(uAlb, uAlbHi, uv + o, dx, dy, l); N = pick(uNrm, uNrmHi, uv + o, dx, dy, l); }
+  if (w > 0.0) { vec2 o2 = shift(i + 1.0, UNIT[L]); vec4 A2 = pick(uAlb, uAlbHi, uv + o2, dx, dy, l), N2 = pick(uNrm, uNrmHi, uv + o2, dx, dy, l); A = w < 1.0 ? mix(A, A2, w) : A2; N = w < 1.0 ? mix(N, N2, w) : N2; } // the repeat never lines up twice
+  if (near) N = mix(N, vec4(0.5, 0.5, 0.8, 0.92), smoothstep(26.0, 42.0, dist)); // far walls skip the normal map; this hides the change
+  Surf S; S.h = A.a; S.ao = N.a; S.rough = N.b; S.col = base * A.rgb * 2.0 * (1.0 + 0.30 * (big - 0.5)); vec2 g = N.xy * 2.0 - 1.0; S.n = normalize(n + (t * g.x + b * g.y) * 0.75);
+  bool stone = L < 4 || L == 7; float up = abs(n.y), low = 1.0 - S.h;
+  if (up < 0.5 && wear.z != 0.0) {
+    float run = textureLod(uDetail, vec3(face * vec2(0.075, 0.045) + 0.31, 3.0), 1.0).b, sun = dot(n, uSunDir), wide = abs(wear.z);
+    float drip = smoothstep(0.46, 0.66, run) * exp(-max(wear.y, 0.0) * 0.62) * smoothstep(0.5, 1.4, wide) * (0.55 + 0.9 * smoothstep(0.40, 0.60, big)); // rain carries dirt down from every edge
+    float foot = (1.0 - smoothstep(0.05, 0.22 + 0.75 * run * big * 2.0, wear.x)) * step(-1.5, wear.x), damp = foot * smoothstep(0.25, -0.35, sun);
+    if (stone) { S.col *= mix(vec3(1.0), vec3(0.66, 0.645, 0.62), drip * (0.28 + 0.30 * low)); S.col *= mix(vec3(1.0), vec3(0.66, 0.59, 0.50), foot * (0.45 + 0.5 * low)); S.col = mix(S.col, luma(S.col) * vec3(0.80, 1.05, 0.48), damp * (0.30 + 0.45 * low)); S.rough = min(1.0, S.rough + 0.1 * foot); }
+    else if (L == 4) { S.col = mix(S.col, vec3(luma(S.col)) * vec3(1.12, 1.08, 1.02), 0.10 + 0.30 * smoothstep(0.42, 0.60, big) * smoothstep(-0.2, 0.7, sun)); S.col *= 1.0 - 0.30 * foot; } // sun bleaches wood grey
+    else if (L == 5) S.col *= 1.0 - 0.05 * drip - 0.16 * foot;
+    if (stone && wide > 1.6 && dist < 90.0) { // one-off marks: at most one per 2.7 m square, most squares have none
+      vec2 q = face / 2.7 + vec2(n.x * 7.0, n.z * 5.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 id = floor(q); float r = hash1(id + 11.0), z = hash1(id + 47.0);
+      if (r < 0.34) { vec2 c = fract(q) - 0.5; if (z > 0.5) c.x = -c.x; float sc = 1.0 + 0.7 * hash1(id + 83.0); vec4 D = textureGrad(uAlb, vec3(clamp(c * sc + 0.5, 0.0, 1.0), 9.0), dx * TILE[L] / 2.7 * sc, dy * TILE[L] / 2.7 * sc);
+        if (r < 0.10) { S.col *= 1.0 - 0.62 * D.r; S.ao *= 1.0 - 0.4 * D.r; }
+        else if (r < 0.17) S.col = mix(S.col, S.col * (L == 3 ? vec3(0.80) : vec3(1.09, 1.085, 1.07)), min(D.a * 1.8, 1.0) * 0.75) * (1.0 - 0.28 * smoothstep(0.6, 0.95, D.a)); // a repair, slightly the wrong shade
+        else if (r < 0.24) S.col = mix(S.col, S.col * vec3(0.92, 0.66, 0.46), D.g * 0.55);
+        else S.col = mix(S.col, luma(S.col) * mix(vec3(1.22, 1.20, 1.0), vec3(1.25, 1.02, 0.48), step(0.6, z)), D.b * 0.55 * smoothstep(-0.6, 0.3, wear.x)); }
+    }
+  } else if (L == 6 || L == 8) { float pool = smoothstep(0.52, 0.60, big); S.col *= 1.0 - 0.17 * pool; if (L == 6) S.rough -= 0.25 * pool; else S.col = mix(S.col, luma(S.col) * vec3(0.85, 1.05, 0.55), 0.28 * low * smoothstep(0.1, -0.4, n.z)); } // water stands on flat roofs; moss likes the north slope
+  return S;
+}
+vec3 lit(Surf s, vec3 n, vec3 p, int L, float shadow) { return light(s.col, n, s.n, shadow, s.ao) * mix(1.0, s.ao, 0.55) + gloss(s.n, p, s.rough, shadow) * SHINE[L] * s.ao; }`;
+
+// Lawn tones that no mower evens out: dry stretches, greener hollows. The ground and the blades on it both use this, so they match.
+export const TURF = /* glsl */`vec3 turf(vec3 g, vec2 p) {
+  float a = textureLod(uDetail, vec3(p * 0.013 + 0.31, 1.0), 3.0).b, b = textureLod(uDetail, vec3(p.yx * 0.085, 1.0), 2.0).b, k = luma(g);
+  g = mix(g, k * vec3(1.42, 1.02, 0.36), 0.42 * smoothstep(0.40, 0.60, a + 0.35 * (b - 0.42))); g = mix(g, k * vec3(0.62, 1.12, 0.34), 0.30 * smoothstep(0.40, 0.24, a)); return g * (0.84 + 0.38 * b); }`;
+
 // Fog to the horizon colour: exponential distance fog plus analytic height fog, capped so far silhouettes survive.
 // The fog colour is the sky's horizon colour in the view direction, so terrain melts into the sky dome (sky.js).
 export const FOG = /* glsl */`
@@ -150,7 +202,7 @@ export function solidMaterial(defines = {}) {
       attribute float aTint; // how much the per-instance colour applies (trees: crown 1, trunk 0)
       #endif
       #ifdef LANDMARK
-      attribute float aKind; varying float vKind;
+      attribute float aKind; varying float vKind; attribute vec4 aWear; varying vec4 vWear;
       #endif
       #ifdef HERO
       attribute float aSkin; varying float vSkin;
@@ -160,7 +212,7 @@ export function solidMaterial(defines = {}) {
         vSkin = aSkin;
         #endif
         #ifdef LANDMARK
-        vKind = aKind;
+        vKind = aKind; vWear = aWear;
         #endif
         mat4 m = modelMatrix;
         #ifdef USE_INSTANCING
@@ -174,24 +226,19 @@ export function solidMaterial(defines = {}) {
         vN = normalize(mat3(m) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
-    fragmentShader: /* glsl */`${LIGHT}${FOG}
+    fragmentShader: /* glsl */`${LIGHT}${FOG}${defines.HERO ? '' : WALL}
       varying vec3 vCol, vN, vWorld;
       #ifdef HERO
       varying float vSkin;
       #endif
       #ifdef LANDMARK
       // aKind: 0 plain, 1 rubble-aggregate concrete, 2 glass, 3 board-marked concrete, 4 upright ribs, 5 upright boards (landmarks/kit.js sets it)
-      varying float vKind; uniform vec3 uSkyMid, uSkyTop;
+      varying float vKind; varying vec4 vWear; uniform vec3 uSkyMid, uSkyTop;
       float cell(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float blot(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cell(i), cell(i + vec2(1, 0)), f.x), mix(cell(i + vec2(0, 1)), cell(i + vec2(1, 1)), f.x), f.y); }
       vec3 surface(vec3 col, vec3 n) {
-        if (vKind < 0.5 || abs(n.y) > (vKind > 3.5 ? 0.997 : 0.7) ) return col;
+        if (vKind < 3.5 || abs(n.y) > (vKind > 3.5 ? 0.997 : 0.7) ) return col;
         vec2 uv = vec2(dot(vWorld.xz, normalize(vec2(-n.z, n.x) + 1e-5)), vWorld.y); float w = max(fwidth(uv.x), fwidth(uv.y));
-        if (vKind < 1.5) { // painted stone chips up close, soft stains far away
-          vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * uv; float near = 1.0 - smoothstep(0.02, 0.09, w);
-          float chip = blot(q * vec2(4.2, 7.5) + 2.2 * blot(q * 2.1 + 5.0)), mott = blot(q * 0.9 + 1.5 * blot(q * 0.6));
-          return col * (0.94 + 0.09 * mott + 0.05 * blot(uv * 0.24 + 9.0)) * mix(1.0, 0.97 + 0.07 * smoothstep(0.62, 0.72, chip) - 0.08 * (1.0 - smoothstep(0.22, 0.32, chip)), near);
-        }
         if (vKind > 4.5) { // concrete poured against rough upright planks about 18 cm wide, each its own tone, streaked by rain
           float k = uv.x / 0.18, far = 1.0 - smoothstep(0.05, 0.16, w), line = 1.0 - smoothstep(0.008, 0.008 + w, abs(fract(k) - 0.5) * 0.18);
           return col * (0.95 + 0.10 * mix(0.5, cell(vec2(floor(k + 0.5), 3.0)), far)) * (1.0 - 0.10 * line * far) * (0.94 + 0.10 * blot(uv * vec2(1.1, 0.16)));
@@ -200,8 +247,7 @@ export function solidMaterial(defines = {}) {
           float k = uv.x / 0.6, line = 1.0 - smoothstep(0.03, 0.03 + w + 0.01, abs(fract(k) - 0.5) * 0.6);
           return col * (0.94 + 0.12 * mix(0.5, cell(vec2(floor(k + 0.5), 7.0)), 1.0 - smoothstep(0.1, 0.4, w)) ) * (1.0 - 0.22 * line * (1.0 - smoothstep(0.03, 0.14, w))) * (0.97 + 0.06 * blot(uv * vec2(0.9, 0.35)));
         }
-        float near = 1.0 - smoothstep(0.02, 0.09, w); // the grain of the wooden boards it was poured against
-        return col * (0.96 + 0.08 * blot(uv * vec2(0.5, 1.3))) * (1.0 - 0.07 * near * (1.0 - smoothstep(0.02, 0.02 + w + 0.01, abs(fract(uv.y * 4.0) - 0.5) / 4.0)));
+        return col;
       }
       #endif
       void main() {
@@ -211,15 +257,17 @@ export function solidMaterial(defines = {}) {
         c = vSkin > 0.5 ? skin(vCol, n, sh) : light(vCol, n, b, sh, ao) + through(vCol, n, vWorld, 1.0, 0.10);
         c += vCol * uSunTint * 0.45 * rim(n, vWorld); // a bright sunny rim
         #else
-        float sh = sunVis(vWorld, n);
+        gDX = dFdx(vWorld); gDY = dFdy(vWorld); float sh = sunVis(vWorld, n);
         #ifdef LANDMARK
         if (abs(vKind - 2.0) < 0.5) c = glassy(vCol, n, vWorld, sh);
+        else if (vWear.w > 9.5) { vec3 b = bump(n, vWorld, 0.0, 0.42, 0.05, h, r); c = light(surface(vCol, n), n, b, sh, 1.0) + gloss(b, vWorld, 0.45 + 0.3 * r, sh) * 0.3; } // frames, signs, plants: left clean
         else {
-          bool metal = abs(vKind - 4.0) < 0.5, rough = vKind > 0.5 && !metal; vec3 b = bump(n, vWorld, metal ? 3.0 : 0.0, metal ? 0.5 : 0.42, metal ? 0.08 : rough ? 0.17 : 0.09, h, r);
-          c = light(surface(vCol, n) * (1.0 + (rough ? 0.16 : 0.07) * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, metal ? 0.34 + 0.25 * r : 0.68 + 0.3 * r, sh) * (metal ? 0.7 : 0.16);
+          int L = int(vWear.w + 0.5); bool up = vKind > 4.5; Surf s = wall(abs(vKind - 4.0) < 0.5 ? surface(vCol, n) : vCol, n, vWorld, L, vWear.xyz, up || (L == 4 && vWear.z < 0.0));
+          if (abs(vKind - 4.0) < 0.5 && abs(n.y) < 0.997) { vec3 t = normalize(vec3(-n.z, 0.0, n.x)); float x = (fract(dot(vWorld, t) / 0.6) - 0.5) * 0.6; s.n = normalize(s.n + t * sign(x) * (1.0 - smoothstep(0.012, 0.035, abs(x))) * 0.6 * (1.0 - smoothstep(20.0, 45.0, distance(cameraPosition, vWorld)))); } // raised seams
+          c = lit(s, n, vWorld, L, sh);
         }
         #else
-        vec3 b = bump(n, vWorld, 0.0, 0.5, 0.26, h, r); c = light(vCol * (1.0 + 0.12 * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, 0.62 + 0.35 * r, sh) * 0.5;
+        int L = vCol.r > vCol.b * 1.9 ? 3 : 0; c = lit(wall(vCol, n, vWorld, L, vec3(9.0, 9.0, 0.0), false), n, vWorld, L, sh); // walkways: brick or concrete
         #endif
         #endif
         gl_FragColor = vec4(fog(c, vWorld), 1.0);

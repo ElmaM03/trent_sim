@@ -33,7 +33,7 @@ export function paintGround(data, field, trees, pave, renderer, small) {
     for (let i = 0; i < trees.length; i += 5) { if (trees[i + 2] < 45) continue; g.globalAlpha = .34; g.beginPath(); g.arc((trees[i] / 10 - x0) * s, (trees[i + 1] / 10 - z0) * s, trees[i + 3] / 100 * 1.15 * s, 0, 7); g.fill(); }
     for (let i = 0; i < trees.length; i += 5) { const h = trees[i + 2] / 10, ev = trees[i + 4] > 85; if (h < 4.5 || ev) continue;
       const R = trees[i + 3] / 100 * 1.7, n = Math.min(26, 5 + h);
-      for (let k = 0; k < n; k++) { const a = r() * 6.283, q = Math.sqrt(r()) * R; g.globalAlpha = .55 + r() * .4; g.fillStyle = palette.litter[Math.floor(r() * 4)]; const z = Math.max(1, .55 * s * (.5 + r())); g.fillRect((trees[i] / 10 + Math.cos(a) * q - x0) * s, (trees[i + 1] / 10 + Math.sin(a) * q - z0) * s, z, z); } }
+      for (let k = 0; k < n; k++) { const a = r() * 6.283, q = Math.sqrt(r()) * R; g.globalAlpha = .22 + r() * .25; g.fillStyle = palette.litter[Math.floor(r() * 4)]; const z = Math.max(1, .55 * s * (.5 + r())); g.fillRect((trees[i] / 10 + Math.cos(a) * q - x0) * s, (trees[i + 1] / 10 + Math.sin(a) * q - z0) * s, z, z); } }
     g.globalAlpha = 1;
   });
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -53,5 +53,5 @@ export function paintGround(data, field, trees, pave, renderer, small) {
   for (const f of data.flats || []) { hg.beginPath(); for (const [x, z] of toPts(f.hole)) hg.lineTo((x - hb[0]) / rect.z * hc.width, (z - hb[1]) / rect.w * hc.height); hg.fill(); }
   const hole = { texture: new THREE.CanvasTexture(hc), rect }; hole.texture.flipY = false; hole.texture.generateMipmaps = false; hole.texture.minFilter = THREE.LinearFilter;
   const at = (d, k, x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i >= 0 && j >= 0 && i < mc.width && j < mc.height ? d[(j * mc.width + i) * 4 + k] : 0; };
-  return { texture, water, paving, hole, isWater: (x, z) => at(md, 0, x, z) > 127, isRoad: (x, z) => at(pd, 1, x, z) > 132, isPaved: (x, z) => at(pd, 0, x, z) > 128 };
+  return { texture, water, paving, hole, isWater: (x, z) => at(md, 0, x, z) > 127, isRoad: (x, z) => at(pd, 1, x, z) > 132, isPaved: (x, z) => at(pd, 0, x, z) > 128, isBare: (x, z) => at(md, 2, x, z) > 60 };
 }

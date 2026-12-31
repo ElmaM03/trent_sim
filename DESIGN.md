@@ -247,3 +247,26 @@ Every building and area on the list was compared with Google Street View from th
 - **Particles** (`particles.js`): falling leaves only where trees were scanned, dust in sunbeams, leaves kicked up when sprinting.
 - **Students** (`crowd.js`, `students.js`, `talk.js`): 30 walkers on the mapped paths near you (12 on phones) and 11 who stand and talk. All names and lines are invented; edit them in `students.js`.
 - **Speed:** about 12 to 17 ms per frame at 1280 x 847 on a laptop in Low Power Mode (the old look: 4 to 10 ms), 7 to 8 ms at phone size. If frames run slow the game lowers sharpness, then effects, and puts them back if that does not help.
+
+## Building materials and wear (December 30, 2026)
+
+**Asked for:** layered PBR maps on the buildings (albedo, normal, roughness, height), no visible tiling, localized wear and decals, clean architectural scale, and loading the player does not notice.
+
+- **Maps** (`materials.js`): nine materials drawn on the graphics card, no image files: smooth concrete, rubble-aggregate concrete, board-marked concrete, brick (20 x 6.7 cm), wood, metal, roof gravel, concrete block (40 x 20 cm) and shingles. Each has colour, height, normal, roughness and crevice shading. Colour is relative: every wall keeps its own researched colour.
+- **Which wall gets what** (`landmarks/kit.js`, `madeOf`): from the surface kind the model already had, then a list of its colours. Ordinary buildings (`buildings.js`) are assigned concrete, block, boards or wood by building id, which is a guess.
+- **No visible repeats** (`look.js`, `WALL`): the pattern shifts by whole bricks or blocks between patches, over slow tone changes tens of metres wide.
+- **Wear, all invented, not surveyed:** rain streaks below edges and sills, dirt and damp at the ground, moss on shaded walls, bleached wood, puddle marks on flat roofs, and one-off cracks, repairs, rust runs and lichen. Fixed by position, so they stay put.
+- **Up close:** joints and stones recede within 14 m (computers only). Beyond 42 m walls skip the normal map, faded in from 26 m.
+- **Loading:** a small copy is ready before the first frame; the sharp one (1024, phones 512) is drawn one strip a frame, then faded in over 3 seconds. Frame times did not change while this ran.
+- **Tests:** 47 landmarks build; 280 mapped paths finish and 46 stop, same as before. Timed back to back with the old version in Low Power Mode: 19.8 against 18.7 ms on average over five spots. Phone size 6 to 9 ms. Not tried on a real phone.
+
+## Ground, grass, trees and speed (December 30, 2026)
+
+- **Ground:** `materials.js` has four more procedural layers: turf (10), fallen leaves in true colour (11), asphalt (12) and bark (13). `terrain.js` uses them with the existing brick, concrete and gravel. Soil shows along path edges, dirt gathers on path edges, and real leaf shapes lie under the crowns within 45 m. `TURF` in `look.js` tints the lawn and the blades alike, so they match.
+- **Grass:** `grass.js` lays 5.5 m patches around the walker. Patches off screen or with no grass are not drawn. Close patches (15 m) add finer, curved blades; far tufts thin out and widen. Shade is worked out at each root.
+- **Trees:** `settle()` in `trees.js` lifts a crown until its low branches clear the slope or raised floor under it. The treetop stays at its measured height. The few that still cannot clear are drawn narrower. Eleven scan points with no height are dropped. The same test covers stairs, plazas and walkways up to the treetop: a tree whose trunk or crown would cut through one is moved up to 4 m to open ground (`place()`), and trees in low raised beds stand on the bed. Trees have three levels: full (40 m), middle (170 m) and simple.
+- **Faryon Bridge:** the parapets are the deck's grey. This was the user's request, not a measurement.
+- **Speed:** opaque things are drawn nearest first, mirrors off screen are not redrawn, static groups skip their matrix updates, the ground is not worked out under the river, and open sun needs one shadow read. The game is limited by pixels, not triangles. Tried and dropped: a coarse summary of the shadow map (no reliable gain).
+- **Timing:** `bench()` misleads in Low Power Mode, because the graphics chip slows down between synced frames. Time runs of 40 frames with one sync at the end, and alternate the versions.
+- The grass, leaf, asphalt and bark patterns are invented. Only positions and tree heights are measured.
+- **Ground under floors:** `makeHeightField` presses the 4 m ground grid down (65 cm at most per step) where it broke up through a plaza laid over it. Steps and floors mostly set into a slope are left alone.

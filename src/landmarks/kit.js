@@ -2,20 +2,39 @@
 // heights are absolute. Everything lands in one merged mesh: one draw call per landmark.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MAT } from '../materials.js';
+
+// Which material a colour stands for. Anything not listed is judged by its surface kind and shade in madeOf() below.
+const OF = {}; const set = (m, list) => list.split(' ').forEach(c => { OF[c] = m; });
+set(MAT.wood, '8a5240 a9683f 5a3b28 70392f 85786a 786c60 8e8271 b0502c b98b57 7a5038 4b3a2c a8622f 7a4a2a 6f4a34 a48f70 d8a050 8d7a62 b57a4a 8f5a3b 4b3d36 a58a66 7a5b42 b98f55 5e4636 6b5a45 e4dbc6 d9d6ca');
+set(MAT.brick, 'a5705a b8735a c07a58 b06a50 cdb789 dcc89d'); set(MAT.block, '98958c a8a59d b5b3ad a19f99 a9a599 c3c4bf beb09a'); set(MAT.shingle, '77838f 83867b 5d6064');
+const ROOFS = new Set('b3ab9d b9b8b0 8b7a6c 5a5856 a09c93 8f8a80 d5d3ca 8c8a84 c6c8c8 8f8b83 aaa69b a3a39e 474d4f e9e8e2 98948a bcc2c1 96958f'.split(' '));
+function madeOf(hex, r, g, b, kind, ny, over, small) {
+  const m = OF[hex], l = .2126 * r + .7152 * g + .0722 * b, hi = Math.max(r, g, b), lo = Math.min(r, g, b), sat = hi ? (hi - lo) / hi : 0; // r, g, b are linear here
+  if (kind === RUBBLE) return MAT.rubble; if (small) return MAT.clean; if (kind === RIB) return MAT.metal;
+  if (ny > .9 && over > 2.6 && ROOFS.has(hex)) return MAT.gravel;
+  if (m !== undefined) return m === MAT.shingle && Math.abs(ny) < .1 ? MAT.concrete : m;
+  if (kind === PLANK) return r > b * 2 ? MAT.wood : MAT.boards; if (kind === BOARD) return r > b * 2.6 ? MAT.brick : MAT.boards;
+  if (sat > .62 || l < .1 || l > .86) return MAT.clean; return b > r * 1.02 ? MAT.metal : MAT.concrete;
+}
 
 export const PANES = []; // every wall of glass, so reflect.js can turn the nearest one into a real mirror
 export const PLAIN = 0, RUBBLE = 1, GLASS = 2, BOARD = 3, RIB = 4, PLANK = 5; // surface kinds, drawn by the LANDMARK part of look.js
 
 export class Kit {
-  constructor() { this.P = []; this.N = []; this.C = []; this.K = []; }
+  constructor() { this.P = []; this.N = []; this.C = []; this.K = []; this.W = []; this.g = null; }
   tri(a, b, c, n, col, kind = PLAIN) { // n: any vector on the side that should face out
     const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const L = Math.hypot(...m); if (L < 1e-6) return;
     const s = (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? -1 : 1) / L; m = m.map(v => v * s);
-    const k = new THREE.Color(col);
-    for (const p of s < 0 ? [a, c, b] : [a, b, c]) { this.P.push(...p); this.N.push(...m); this.C.push(k.r, k.g, k.b); this.K.push(kind); }
+    const k = new THREE.Color(col), g = this.g || { top: Math.max(a[1], b[1], c[1]), wide: 0, small: false }, h = k.getHexString();
+    for (const p of s < 0 ? [a, c, b] : [a, b, c]) { this.P.push(...p); this.N.push(...m); this.C.push(k.r, k.g, k.b); this.K.push(kind); this.W.push(h, g); }
   }
-  quad(a, b, c, d, n, col, kind) { this.tri(a, b, c, n, col, kind); this.tri(a, c, d, n, col, kind); }
+  // both halves of a panel share its top edge and width, so rain streaks run straight across the diagonal
+  quad(a, b, c, d, n, col, kind) {
+    const L = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), u = Math.max(L(a, b), L(c, d)), v = Math.max(L(b, c), L(a, d)), rise = (p, q) => Math.abs(p[1] - q[1]), up = rise(a, b) > rise(b, c), w = up ? v : u, t = up ? u : v;
+    this.g = { top: Math.max(a[1], b[1], c[1], d[1]), wide: t > w * 1.3 ? -w : w, small: Math.min(u, v) < .2 }; this.tri(a, b, c, n, col, kind); this.tri(a, c, d, n, col, kind); this.g = null;
+  }
 
   // a wall from a to b; the outside is on the same side as for map footprints
   static out(a, b) { const x = b[0] - a[0], z = b[1] - a[1], L = Math.hypot(x, z) || 1; return [z / L, 0, -x / L]; }
@@ -44,7 +63,8 @@ export class Kit {
   panel(a, b, pts, col, kind, thick = .4, push = .3) {
     const n = Kit.out(a, b), L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     const P = ([u, y], d) => [a[0] + t[0] * u + n[0] * d, y, a[1] + t[1] * u + n[2] * d], v = pts.map(p => new THREE.Vector2(...p));
-    for (const f of THREE.ShapeUtils.triangulateShape(v, [])) this.tri(...f.map(i => P(pts[i], push)), n, col, kind);
+    const us = pts.map(p => p[0]), ys = pts.map(p => p[1]); this.g = { top: Math.max(...ys), wide: Math.max(...us) - Math.min(...us), small: false };
+    for (const f of THREE.ShapeUtils.triangulateShape(v, [])) this.tri(...f.map(i => P(pts[i], push)), n, col, kind); this.g = null;
     const cw = THREE.ShapeUtils.area(v) < 0;
     pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], du = q[0] - p[0], dy = q[1] - p[1], s = cw ? -1 : 1;
       this.quad(P(p, push), P(q, push), P(q, push - thick), P(p, push - thick), [t[0] * dy * s, -du * s, t[1] * dy * s], col, kind); });
@@ -68,6 +88,10 @@ export class Kit {
   mesh(material) {
     const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute;
     g.setAttribute('position', new F(this.P, 3)); g.setAttribute('normal', new F(this.N, 3)); g.setAttribute('color', new F(this.C, 3)); g.setAttribute('aKind', new F(this.K, 1));
+    const n = this.K.length, w = new Float32Array(n * 4), { P, N, C, W } = this; // aWear: metres above the ground, metres below the top edge, width, material
+    for (let i = 0; i < n; i += 3) { let over = 1e9; const hs = [0, 1, 2].map(k => { const j = (i + k) * 3, y = P[j + 1] - (Kit.ground ? Kit.ground(P[j] + N[j] * .4, P[j + 2] + N[j + 2] * .4) : 0); over = Math.min(over, y); return y; }), f = W[i * 2 + 1];
+      const m = madeOf(W[i * 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], this.K[i], N[i * 3 + 1], over, f.small); for (let k = 0; k < 3; k++) w.set([hs[k], f.top - P[(i + k) * 3 + 1], f.wide, m], (i + k) * 4); }
+    g.setAttribute('aWear', new THREE.BufferAttribute(w, 4));
     g.computeBoundingSphere(); return new THREE.Mesh(g, material);
   }
 }

@@ -9,14 +9,15 @@
 //   (no textures, no extra geometry), and fades the detail out with distance before it can shimmer.
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
 import * as THREE from 'three';
-import { U, LIGHT, FOG, palette } from './look.js';
+import { U, LIGHT, WALL, FOG, palette } from './look.js';
 import { toPts, hash, area, Grid } from './geom.js';
+import { MAT } from './materials.js';
 
 const CHUNK = 250;
 const SMALL = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'shed', 'garage', 'hut', 'cabin']);
 
 // Per vertex: position, normal, color, aFac (u along the wall, v above the pad, wall top above the pad, kind),
-// aStyle (floor height, window width, bay width, span of whole bays). kind 0 = roof, 1 = facade, 2 = plain wall.
+// aStyle (floor height, window width, bay width, span of whole bays). kind 0 = roof, 1 = facade, 2 = plain wall; plus 10 x the wall's material.
 class Batch {
   constructor() { this.P = []; this.N = []; this.C = []; this.F = []; this.S = []; }
   tri(verts, n, col, fac = [], style = NO_STYLE) { // verts: [[x, y, z], [u, v]?]
@@ -63,7 +64,7 @@ function walls(B, r, y0, y1, base, top, col, kind, style) {
     const count = Math.max(0, Math.floor((L - 1) / bay)), o = (L - count * bay) / 2, st = [style[0], style[1], bay, count * bay];
     const v0 = y0 - base, v1 = y1 - base;
     B.quad([[a[0], y0, a[1]], [-o, v0]], [[b[0], y0, b[1]], [L - o, v0]], [[b[0], y1, b[1]], [L - o, v1]], [[a[0], y1, a[1]], [-o, v1]],
-      outward(a, b), col, [top, kind], st);
+      outward(a, b), col, [top, kind + 10 * (style[4] || 0)], st);
   }
 }
 
@@ -146,7 +147,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const wall = new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + (j - 0.5) * 2 * palette.wallJitter).toArray();
     // facade grammar: floor height from levels, window size and rhythm varied per building
     const small = SMALL.has(b.kind), fh = b.lv ? Math.min(5, Math.max(2.8, (b.h - 1.5) / b.lv)) : small ? 2.9 : 3.6;
-    const ww = small ? 1.0 : 1.2 + hash(b.id + 'w') * 0.8, style = [fh, ww, ww + (small ? 1.8 : 1.1 + hash(b.id + 'b') * 1.4), 0];
+    const ww = small ? 1.0 : 1.2 + hash(b.id + 'w') * 0.8, style = [fh, ww, ww + (small ? 1.8 : 1.1 + hash(b.id + 'b') * 1.4), 0, (small ? [MAT.wood, MAT.concrete, MAT.wood, MAT.block] : [MAT.boards, MAT.concrete, MAT.block, MAT.concrete])[Math.floor(hash(b.id + 'm') * 4)]];
 
     const box = b.roof ? obb(outer) : null;
     const pitched = box && rings.length === 1 && area(outer) / box[6] > 0.72;
@@ -188,12 +189,13 @@ function buildingMaterial() {
         vWorld = position; vN = normal; vCol = color; vFac = aFac; vStyle = aStyle;
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
-    fragmentShader: /* glsl */`${LIGHT}${FOG}
+    fragmentShader: /* glsl */`${LIGHT}${FOG}${WALL}
       uniform vec3 uTrim, uBase, uGlass, uSkyMid; float gl = 0.0;
       varying vec3 vWorld, vN, vCol; varying vec4 vFac, vStyle;
       void main() {
         vec3 n = normalize(vN), col = vCol;
-        float u = vFac.x, v = vFac.y, top = vFac.z, kind = vFac.w;
+        gDX = dFdx(vWorld); gDY = dFdy(vWorld); if (!gl_FrontFacing) n = -n;
+        float u = vFac.x, v = vFac.y, top = vFac.z, mt = floor(vFac.w / 10.0 + 0.05), kind = vFac.w - 10.0 * mt, below = top - v, plain = 0.0; int L = kind > 0.5 ? int(mt + 0.5) : n.y > 0.9 ? 6 : 8;
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(v)) + 1e-4;
           float detail = 1.0 - smoothstep(0.12, 0.5, fw);                 // fade fine lines out with distance
@@ -203,18 +205,19 @@ function buildingMaterial() {
             float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w;
             float fl = floor(v / fh), fy = v - fl * fh;
             col *= 1.0 - 0.08 * detail * step(0.5, fl) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(fy - 0.06))); // floor lines
+            if (L == 4) col *= 1.0 - 0.20 * detail * (1.0 - smoothstep(0.0, 0.012 + fw, fract(v / 0.18) * 0.18)); // lapped siding
             float wh = fh * 0.52, cx = (fract(u / bay) - 0.5) * bay;
             vec2 q = abs(vec2(cx, fy - fh * 0.3 - wh * 0.5)) - vec2(ww, wh) * 0.5;
             float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, v) * step(v, top - 0.9);
             float glass = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.1)) * on - glass;
             vec3 g = uGlass; gl = glass * detail;
-            vec3 near = mix(mix(col, uTrim, frame), g, glass);
+            float sill = fh * 0.3 - fy; if (on > 0.5 && sill > 0.0 && abs(cx) < ww * 0.55) below = min(below, sill); // rain runs off the sills too
+            plain = max(glass, frame) * detail; vec3 near = mix(mix(col, uTrim, frame), g, glass);
             vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8);  // the average a distant facade reads as
             col = mix(far, near, detail);
           }
         }
-        if (!gl_FrontFacing) n = -n; float h, r, sh = sunVis(vWorld, n); vec3 b = bump(n, vWorld, 0.0, 0.42, 0.2, h, r);
-        vec3 c = light(col * (1.0 + 0.10 * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, 0.68 + 0.3 * r, sh) * 0.4; if (gl > 0.0) c = mix(c, glassy(uGlass, n, vWorld, sh), gl);
+        float sh = sunVis(vWorld, n); vec3 c = light(col, n, n, sh, 1.0); if (plain < 0.99) c = mix(lit(wall(col, n, vWorld, L, vec3(v, below, kind > 0.5 ? 4.0 : 0.0), false), n, vWorld, L, sh), c, plain); if (gl > 0.0) c = mix(c, glassy(uGlass, n, vWorld, sh), gl);
         gl_FragColor = vec4(fog(c, vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
