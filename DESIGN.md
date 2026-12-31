@@ -292,3 +292,12 @@ Every building and area on the list was compared with Google Street View from th
 - **Asked for:** [P] beside Passport and [M] beside the map on laptops, and clicking a building on the map to go there.
 - Every named place has a `go` spot and a `look` direction in `places.js`, picked from ground that can be walked to from the bridge, then checked by eye. Grey unnamed buildings are not clickable.
 - Arriving counts as a visit, so the passport stamps it if the spot is within the place's usual 12 m.
+
+## Bridge sides, rowing momentum and light (December 31, 2026)
+- **Bridge sides:** `hem()` in `decks.js` keeps your middle 0.56 m inside Faryon Bridge's edge, so shoulders and backpack clear the parapet. `railed()` keeps the camera inside the walls or above them. Faryon Bridge only.
+- **Momentum** (`race.js`, `TEMPO`), tuned at the user's request: each perfect stroke adds 15% of the starting speed to the marker, up to 2.5 times (10 in a row). A good stroke holds the speed; early or late resets it. The green is slightly tighter in time as you speed up, and the boat gets up to 20% more push. Simulated: near-perfect about 1:18 to 1:27, average about 1:34 to 1:41, which replaces the balance times above.
+- **Splashes** (`createSpray` in `boat.js`): drops from blades and bow, one draw call.
+- **Race blur** (`post.js`): grows with boat speed and momentum; your boat stays sharp. Off when the system asks for reduced motion.
+- **Sunbeams:** strongest where light breaks through shade, a thin veil over open ground, so the sky stays blue. `uShaft` sets the strength.
+- **Colour grading** (`grade()` in `post.js`): warmer light, cooler shade, richer muted colours, soft contrast, faint vignette. `uGrade` 0 turns it off. Skipped, like all of `post.js`, at quality 0.
+- **Cost:** old and new `post.js` alternated in the same scene, on mains power: within 0.3 ms per frame at 2000 x 1250 and at phone size.

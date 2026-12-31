@@ -53,6 +53,11 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
     return false;
   };
+  // Faryon Bridge's parapets: how far a body's middle may stray from the centre line, and where the camera may not go
+  const spans = data.decks.filter(d => d.name === 'Faryon Bridge').map(({ p, w }) => { const e = p.length - 3, L = Math.hypot(p[e] - p[0], p[e + 2] - p[2]); return { x: p[0], z: p[2], dx: (p[e] - p[0]) / L, dz: (p[e + 2] - p[2]) / L, L, half: w / 2 }; });
+  const along = (q, x, z) => { const a = (x - q.x) * q.dx + (z - q.z) * q.dz, o = (z - q.z) * q.dx - (x - q.x) * q.dz; return a > 0 && a < q.L && Math.abs(o) < q.half + .35 ? o : null; };
+  const hem = pos => { for (const q of spans) { const o = along(q, pos.x, pos.z), room = q.half - .56; if (o === null || Math.abs(o) <= room) continue; const y = deckAt(pos.x, pos.z, pos.y + .7); if (!(Math.abs(y - pos.y) < 1.6)) continue; const k = Math.sign(o) * room - o; pos.x -= q.dz * k; pos.z += q.dx * k; } };
+  const railed = (x, y, z, you) => spans.some(q => { if (along(q, you.x, you.z) === null) return false; const o = (z - q.z) * q.dx - (x - q.x) * q.dz; if (Math.abs(o) < q.half - .34) return false; const f = deckAt(you.x, you.z, you.y + .7); return Math.abs(f - you.y) < 1.6 && y < f + 1.4; }); // while you are on the bridge, the camera stays inside its walls or above them
   const drop = (x, y, z) => Math.max(heightAt(x, z), deckAt(x, z, y + .7)) < y - .9; // is there a fall just past the edge?
   const rail = (a, b) => {
     bar(a.clone().setY(a.y + 1.1), b.clone().setY(b.y + 1.1), .1, .1, palette.trim); bar(a.clone().setY(a.y + .6), b.clone().setY(b.y + .6), .05, .05, palette.trim);
@@ -97,5 +102,5 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
     }
   }
   const mat = solidMaterial({ CROWD: 1 }); mat.side = THREE.DoubleSide;
-  return { mesh: new THREE.Mesh(mergeGeometries(parts), mat), deckAt, under };
+  return { mesh: new THREE.Mesh(mergeGeometries(parts), mat), deckAt, under, hem, railed };
 }

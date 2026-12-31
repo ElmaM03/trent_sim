@@ -15,7 +15,7 @@ import { U } from './look.js';
 
 const R = 0.35, WALK = 4.2, SPRINT = 9, STRIDE = 1.5, DIST = 4.5, EYE = 1.55;
 
-export function createPlayer({ camera, dom, heightAt, deckAt, under = () => false, isWater, trunks, field, buildings }) {
+export function createPlayer({ camera, dom, heightAt, deckAt, under = () => false, hem = () => {}, railed = () => false, isWater, trunks, field, buildings }) {
   const safe = { x: 1e9, z: 0 };
   // what you stand on at (x, z) if your feet are at y: a bridge deck when you are at or above it, else the ground
   const surface = (x, z, y) => { const g = heightAt(x, z), d = deckAt(x, z, y + 0.7); return Math.max(d, g); };
@@ -76,8 +76,9 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
       const nx = (pos.x - best[0]) / (d || 1), nz = (pos.z - best[1]) / (d || 1), s = into ? -1 : 1; // inside: out past the nearest edge
       pos.x = best[0] + nx * s * R; pos.z = best[1] + nz * s * R;
     }
+    hem(pos); // last, so nobody can shove you into the bridge's sides
   }
-  const solid = (x, y, z) => y < heightAt(x, z) + 0.25 || [...buildings.grid.at(x, z)].some(b => y < b.top + 0.7 && y > b.base - 3 && inside(b.rings, x, z));
+  const solid = (x, y, z) => y < heightAt(x, z) + 0.25 || railed(x, y, z, pos) || [...buildings.grid.at(x, z)].some(b => y < b.top + 0.7 && y > b.base - 3 && inside(b.rings, x, z));
 
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
   function update(dt) {

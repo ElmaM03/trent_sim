@@ -54,7 +54,7 @@ async function main() {
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS))), landmarks = buildLandmarks(buildings, heightAt, data, ground);
   bar(.8, 'Planting the trees'); await tick();
   const trees = buildTrees(trees16, data, heightAt, buildings, ground, landmarks.clear, decks.deckAt), sky = buildSky(renderer), grass = buildGrass(field, ground, touch); if (touch) { trees.range = 20; trees.reach = 60; }
-  const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, under: decks.under, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
+  const player = createPlayer({ camera, dom: canvas, heightAt, deckAt: decks.deckAt, under: decks.under, hem: decks.hem, railed: decks.railed, isWater: ground.isWater, trunks: trees.trunks, field, buildings });
   scene.add(terrain.group, decks.mesh, buildings.group, landmarks.group, trees.group, sky.mesh, player.rig, grass.mesh);
   const mascots = createMascots({ player, small: touch }); scene.add(mascots.group);
   const crowd = createCrowd({ data, player, heightAt, small: touch, guests: mascots.list }), bits = createParticles({ grass, canopyAt, ground, small: touch }), post = createPost(renderer, touch); scene.add(crowd.mesh, bits.group);
@@ -103,7 +103,7 @@ async function main() {
     if (title.on || window.toolkit?.freeCam) { spot.x = camera.position.x; spot.z = camera.position.z; } else { spot.x = player.pos.x; spot.z = player.pos.z; }
     camera.updateMatrixWorld(); crowd.update(dt, camera, spot, !title.on && !race.on); mascots.update(spot, crowd.talking); talk.update(); bits.update(camera.position, player, now, !title.on);
     shadow.update(renderer, scene, camera, hide, trees); mirrors.update(camera, [grass.mesh, bits.group]); trees.update(camera.position); if (!title.on) { if (!race.on) name(performance.now()); map.draw(); }
-    const st = player.state; post.render(scene, camera, !title.on && !st.paused && st.sprint && st.moving, dt);
+    const st = player.state; post.render(scene, camera, title.on ? 0 : race.riding ? race.rush : !st.paused && st.sprint && st.moving ? 1 : 0, dt, race.riding && race.me);
   };
   // If the computer cannot keep up, step down: a little sharpness, then the costliest effects, one at a time. If none of it helps,
   // the browser itself is holding the frame rate down (battery saver, say), so put everything back.

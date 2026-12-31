@@ -58,3 +58,21 @@ export function createRings(max = 90) {
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; let n = 0;
   return { mesh, time, add(x, y, z, size, life) { a.setXYZW(n, x, y + .03, z, time.value); b.setXY(n, size, life); a.needsUpdate = b.needsUpdate = true; n = (n + 1) % max; } };
 }
+
+// Spray: water thrown up by blades and bows. Drops are soft dots stretched along their flight; everything moves in the vertex shader, in one draw.
+export function createSpray(time, max = 800) {
+  const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage), go = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', at); g.setAttribute('aV', go); g.instanceCount = max;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uT: time },
+    vertexShader: `attribute vec4 aP, aV; uniform float uT; varying vec2 vUv; varying float vA; void main() { float t = uT - aP.w, mist = step(0.12, aV.w), life = mix(1.1, 0.7, mist); vec3 v = aV.xyz * exp(-t * mist * 2.5) - vec3(0.0, mix(8.5, 1.2, mist) * t, 0.0), p = aP.xyz + aV.xyz * t * mix(1.0, 0.6, mist) - vec3(0.0, mix(4.25, 0.6, mist) * t * t, 0.0);
+      vUv = uv * 2.0 - 1.0; if (t < 0.0 || t > life || p.y < aP.y - 0.06) { gl_Position = vec4(2.0); return; } vA = (1.0 - t / life) * mix(0.95, 0.2, mist); vec4 c = viewMatrix * vec4(p, 1.0); vec2 d = (viewMatrix * vec4(v, 0.0)).xy; float s = length(d); d = s > 0.05 ? d / s : vec2(0.0, 1.0);
+      float w = aV.w * (1.0 + mist * t * 3.0); vec2 o = position.xy * w * vec2(1.0, 1.0 + (1.0 - mist) * min(s * 0.35, 1.6)); c.xy += vec2(d.y, -d.x) * o.x + d * o.y; gl_Position = projectionMatrix * c; }`,
+    fragmentShader: `varying vec2 vUv; varying float vA; void main() { float r = length(vUv); if (r > 1.0) discard; gl_FragColor = vec4(vec3(0.93, 0.97, 0.99), (1.0 - smoothstep(0.35, 1.0, r)) * vA);
+        #include <colorspace_fragment>
+      }` });
+  const mesh = new THREE.Mesh(g, m), R = k => (Math.random() - .5) * k; mesh.frustumCulled = false; mesh.renderOrder = 6; let n = 0;
+  const drop = (x, y, z, vx, vy, vz, size) => { at.setXYZW(n, x, y + .04, z, time.value); go.setXYZW(n, vx, vy, vz, size); at.needsUpdate = go.needsUpdate = true; n = (n + 1) % max; };
+  return { mesh,
+    burst(x, y, z, dx, dz, count, hard) { for (let i = 0; i < count; i++) { const k = hard * (.5 + Math.random()); drop(x + R(.5), y, z + R(.5), dx * 1.1 * k + R(2) * hard, 2.9 * k, dz * 1.1 * k + R(2) * hard, .04 + Math.random() * .065); } for (let i = 0; i < 3; i++) drop(x + R(.4), y, z + R(.4), R(1), .9 * hard, R(1), .3 + Math.random() * .25); },
+    bow(x, y, z, fx, fz, sx, sz, v) { for (let i = 0; i < 2; i++) drop(x, y, z, fx * v * .55 + sx * (.6 + Math.random() * .9) + R(.4), .7 + Math.random() * .16 * v, fz * v * .55 + sz * (.6 + Math.random() * .9) + R(.4), .025 + Math.random() * .04); } };
+}

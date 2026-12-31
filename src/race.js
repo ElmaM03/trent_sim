@@ -3,7 +3,7 @@
 // Solo rivals and empty online lanes are rowed by a formula of the race clock alone, so every browser sees them in the same place.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createBoat, createRings, boatMaterial, part, DRIVE } from './boat.js';
+import { createBoat, createRings, createSpray, boatMaterial, part, DRIVE } from './boat.js';
 import { createNet, CREW } from './net.js';
 import { rng } from './geom.js';
 import { U } from './look.js';
@@ -14,6 +14,7 @@ const LOOKS = [ // lane colours; yours is always the yellow sweater
   { hull: '#efe9da', trim: '#a9492c', top: '#a9492c', hat: '#7d2f2f', blade: '#a9492c', skin: '#b97f57' }, { hull: '#efe9da', trim: '#3d5a80', top: '#3d5a80', hat: '#2e3f5c', blade: '#3d5a80', skin: '#8d5a3b', hair: '#1d1a1c' },
   { hull: '#efe9da', trim: '#6f5a8c', top: '#7a4b8c', hat: '#54386b', blade: '#7a4b8c', skin: '#f0c6a4', hair: '#8c3f22' }, { hull: '#efe9da', trim: '#46708a', top: '#4b8a8c', hat: '#2f5f68', blade: '#4b8a8c', skin: '#6f4630', hair: '#2b211c' }];
 const MINE = { hull: '#f6f1e2', trim: '#2f6b4a', top: '#d9a441', hat: '#2f6b4a', blade: '#2f6b4a' };
+const TEMPO = [.15, 2.5]; // each perfect stroke speeds the marker up by this much, to this limit
 const PERFECT = .13, GOOD = .3, BAR = 2.9, BEAT = 1.9, // seconds: the two greens either side of dead on, the whole bar, and the average stroke
    clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -40,7 +41,7 @@ function props(path, y) { // lane buoys, and a string of flags at the start and 
 }
 
 export function createRace({ scene, camera, player, canvas, heightAt, isWater, home, onStamp, onPlay }) {
-  const path = course(isWater), group = new THREE.Group(), rings = createRings(); group.visible = false; group.add(props(path, heightAt), rings.mesh); scene.add(group);
+  const path = course(isWater), group = new THREE.Group(), rings = createRings(), spray = createSpray(rings.time); group.visible = false; group.add(props(path, heightAt), rings.mesh, spray.mesh); scene.add(group);
   let mode = 'off', boats = [], me = null, T = 0, t0 = 0, seed = 0, level = 'steady', code = '', net = null, streak = 0, best10 = 0, camH = 0, wide = 0, sendAt = 0, said = 0, going = 0, real = 0;
   const saved = () => { try { return JSON.parse(localStorage.getItem('trentsim.row')) || {}; } catch { return {}; } }, keep = o => { try { localStorage.setItem('trentsim.row', JSON.stringify({ ...saved(), ...o })); } catch { /* private window */ } };
   const keys = new Set(), body = document.body.classList;
@@ -56,7 +57,7 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
   const pace = (b, t) => t <= 0 ? 0 : b.V * (t - 2.4 * (1 - Math.exp(-t / 2.4))) + 2.2 * Math.sin(t * .17 + b.w) * Math.min(1, t / 12);
   const crewTime = b => { let a = 40, z = 400; for (let i = 0; i < 40; i++) { const m = (a + z) / 2; if (pace(b, m) < LEN) a = m; else z = m; } return z; };
   function setup(list, mine) {
-    clear(); const r = rng(seed); boats = list.map((o, i) => { const b = createBoat(i === mine ? MINE : LOOKS[i]), p = path.at(0, LANES[i]); group.add(b.group); return { ...o, i, model: b, me: i === mine, x: p.x, z: p.z, h: p.h, y: heightAt(p.x, p.z), v: 0, s: 0, n: 0, p: 1, since: 9, rate: BEAT, beat: BEAT, time: null, V: LEVEL[o.level || 'steady'] * (.965 + r() * .06), w: r() * 6.28, wake: 0 }; });
+    clear(); const r = rng(seed); boats = list.map((o, i) => { const b = createBoat(i === mine ? MINE : LOOKS[i]), p = path.at(0, LANES[i]); group.add(b.group); return { ...o, i, model: b, me: i === mine, x: p.x, z: p.z, h: p.h, y: heightAt(p.x, p.z), v: 0, s: 0, n: 0, p: 1, since: 9, rate: BEAT, beat: BEAT, tempo: 1, hits: 0, time: null, V: LEVEL[o.level || 'steady'] * (.965 + r() * .06), w: r() * 6.28, wake: 0 }; });
     me = boats[mine]; camH = me.h; T = -4; t0 = performance.now(); streak = best10 = 0; keys.clear(); group.visible = true; player.rig.visible = false; mode = 'race'; body.add('racing'); $('race').hidden = false; $('sheet').hidden = true; $('ask').hidden = true; $('rowSay').textContent = ''; canvas.focus({ preventScroll: true }); follow(1);
   }
   const clear = () => { for (const b of boats) { group.remove(b.model.group); b.model.dispose(); } boats = []; me = null; };
@@ -79,10 +80,11 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
 
   // ---- rowing
   function stroke() {
-    if (mode !== 'race' || T < 0 || me.time !== null || me.since < .35) return; const e = me.since - me.rate; let q;
-    if (!me.n) { q = 1; say('Go!', 'good'); } else if (Math.abs(e) <= PERFECT) { streak++; q = 1 + Math.min(.08, streak * .01); say(streak > 2 ? `Perfect ×${streak}` : 'Perfect', 'best'); } else if (Math.abs(e) <= GOOD) { streak = 0; q = .8; say(e < 0 ? 'Good, a touch early' : 'Good, a touch late', 'good'); } else if (e < 0) { streak = 0; q = .1; me.v *= .93; say('Too soon!', 'bad'); } else { streak = 0; q = .66; say(me.since > 4 ? 'Keep it going' : 'Late', 'bad'); }
-    best10 = Math.max(best10, streak); if (streak >= 10) onStamp('perfect'); me.since = 0; me.p = 0; me.n++; me.q = q; me.beat = BEAT - Math.min(.25, streak * .025);
-    const was = me.rate; do me.rate = me.beat * (.66 + Math.random() * .64); while (Math.abs(me.rate - was) < .35); // the green never lands where it just was
+    if (mode !== 'race' || T < 0 || me.time !== null || me.since < .35 / me.tempo) return; const e = me.since - me.rate, ease = 1 / Math.sqrt(me.tempo); let q; // ease: the green gets a little tighter as you speed up
+    if (!me.n) { q = 1; say('Go!', 'good'); } else if (Math.abs(e) <= PERFECT * ease) { streak++; q = 1 + Math.min(.08, streak * .01); say(streak > 2 ? `Perfect ×${streak}` : 'Perfect', 'best'); } else if (Math.abs(e) <= GOOD * ease) { streak = 0; q = .8; say(e < 0 ? 'Good, a touch early' : 'Good, a touch late', 'good'); } else if (e < 0) { streak = 0; q = .1; me.v *= .93; say('Too soon!', 'bad'); } else { streak = 0; q = .66; say(me.since > 4 ? 'Keep it going' : 'Late', 'bad'); }
+    best10 = Math.max(best10, streak); if (streak >= 10) onStamp('perfect'); me.tempo = streak ? Math.min(TEMPO[1], me.tempo + TEMPO[0]) : q === .8 ? me.tempo : 1; // a good stroke holds your speed, a bad one loses it
+    me.since = 0; me.p = 0; me.n++; me.q = q; me.beat = BEAT - Math.min(.25, streak * .025);
+    const was = me.spot || BEAT; do me.spot = me.beat * (.66 + Math.random() * .64); while (Math.abs(me.spot - was) < .35); me.rate = me.spot / me.tempo; // the green never lands where it just was
   }
   const quit = () => { if (mode === 'race' || mode === 'done' || mode === 'lobby') leave(); };
   addEventListener('keydown', e => { if (mode === 'off' || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') { e.preventDefault(); quit(); return; } if (mode !== 'race') return; keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) stroke(); } });
@@ -92,7 +94,7 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
 
   function mine(b, dt) {
     b.since += dt; b.p = Math.min(1, b.since / b.rate); const L = keys.has('KeyA') || keys.has('ArrowLeft'), R = keys.has('KeyD') || keys.has('ArrowRight'), st = Math.max(-1, Math.min(1, (L ? 1 : 0) - (R ? 1 : 0) - player.stick.x));
-    b.steer = (b.steer || 0) + (st - (b.steer || 0)) * Math.min(1, dt * 5); const push = b.n && b.p < DRIVE && b.time === null ? 1.62 * b.q / (b.beat * DRIVE) : 0;
+    b.steer = (b.steer || 0) + (st - (b.steer || 0)) * Math.min(1, dt * 5); const push = b.n && b.p < DRIVE && b.time === null ? 1.62 * (.96 + .16 * (b.tempo - 1)) * b.q / (b.beat * DRIVE) : 0;
     b.v = Math.max(0, b.v + (push - (.0205 + .006 * Math.abs(b.steer)) * b.v * b.v - .03 * b.v - (b.time !== null ? .35 * b.v : 0)) * dt);
     const c = path.at(b.s); b.h += b.steer * .3 * Math.min(1, b.v / 3) * dt; b.h += turn(c.h - b.h) * Math.min(1, dt * .35) + turn(c.h - (b.bend ?? c.h)) * .75; b.bend = c.h; // the boat follows most of each bend by itself; the rest is yours to steer
     let x = b.x - Math.sin(b.h) * b.v * dt, z = b.z - Math.cos(b.h) * b.v * dt;
@@ -109,23 +111,25 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
       [['Race again', () => real ? online(code) : solo(level)], ...(!real && at === 1 && level !== 'fast' ? [['Try a faster crew', () => solo(level === 'easy' ? 'steady' : 'fast')]] : []), ['Back to the dock', leave]]); }
 
   const look = new THREE.Vector3();
-  function follow(k) { camH += turn(me.h - camH) * k; const tall = camera.aspect < 1, back = tall ? 15 : 9, up = tall ? 6.6 : 3.7, sx = -Math.sin(camH), cz = -Math.cos(camH); camera.position.set(me.x - sx * back, me.y + up, me.z - cz * back); camera.lookAt(look.set(me.x + sx * 9, me.y + .4, me.z + cz * 9)); wide += (Math.min(1, me.v / 7) * 5 - wide) * k; const f = (tall ? 74 : 56) + wide; if (Math.abs(camera.fov - f) > .05) { camera.fov = f; camera.updateProjectionMatrix(); } }
+  function follow(k) { camH += turn(me.h - camH) * k; const tall = camera.aspect < 1, back = tall ? 15 : 9, up = tall ? 6.6 : 3.7, sx = -Math.sin(camH), cz = -Math.cos(camH); camera.position.set(me.x - sx * back, me.y + up, me.z - cz * back); camera.lookAt(look.set(me.x + sx * 9, me.y + .4, me.z + cz * 9)); wide += (Math.min(1, me.v / 7) * 5 + (me.tempo - 1) * 5 - wide) * k * .5; const f = (tall ? 74 : 56) + wide; if (Math.abs(camera.fov - f) > .05) { camera.fov = f; camera.updateProjectionMatrix(); } }
   let shown = '';
   function hud(dt) {
     said -= dt; const e = $('rowSay'); if (T < 0) { const c = T > -3 ? String(Math.ceil(-T)) : 'Get ready'; if (e.textContent !== c) { e.textContent = c; e.className = 'count'; } } else if (e.className === 'count') say('Row!', 'best', 1); else if (said <= 0 && e.textContent) e.textContent = '';
     const ahead = boats.filter(b => b !== me && !b.gone && (me.time !== null ? b.time !== null && b.time < me.time : b.time !== null || b.s > me.s)).length, live = boats.filter(b => !b.gone).length, text = `${nth(ahead + 1)} of ${live}|${Math.max(0, Math.ceil((LEN - me.s) / 5) * 5)} m to go|${clock(Math.max(0, me.time ?? T))}`; if (text !== shown) { shown = text; const [a, b, c] = text.split('|'); $('rowPlace').textContent = a; $('rowLeft').textContent = b; $('rowTime').textContent = c; }
-    const r = me.rate, z = v => v / BAR * 100, bar = $('stroke'); bar.style.setProperty('--at', Math.min(100, me.n ? z(me.since) : z(r)) + '%'); bar.style.setProperty('--g0', z(r - GOOD) + '%'); bar.style.setProperty('--g1', z(2 * GOOD) + '%'); bar.style.setProperty('--b0', z(r - PERFECT) + '%'); bar.style.setProperty('--b1', z(2 * PERFECT) + '%');
+    const r = me.rate, z = v => v * me.tempo / BAR * 100, w = 1 / Math.sqrt(me.tempo), bar = $('stroke'); bar.style.setProperty('--at', Math.min(100, me.n ? z(me.since) : z(r)) + '%'); bar.style.setProperty('--g0', z(r - GOOD * w) + '%'); bar.style.setProperty('--g1', z(2 * GOOD * w) + '%'); bar.style.setProperty('--b0', z(r - PERFECT * w) + '%'); bar.style.setProperty('--b1', z(2 * PERFECT * w) + '%');
   }
   function update(dt) {
     if (mode === 'lobby' && !group.visible || !me) return; if (real) T = (performance.now() - t0) / 1000 - 4; else T += dt; rings.time.value += dt;
     for (const b of boats) {
       if (b.gone && !b.net) b.model.group.visible = false; const p0 = b.p; if (b.me) mine(b, dt); else if (b.crew) crew(b, dt); else other(b, dt);
       b.y += (heightAt(b.x, b.z) - b.y) * Math.min(1, dt * 3); const g = b.model.group; b.model.pose(b.p); g.position.set(b.x, b.y + .07 + .02 * Math.sin(rings.time.value * 1.7 + b.i), b.z); g.rotation.set(b.p < DRIVE && b.v > .5 ? .012 : -.006, b.h, (b.steer || 0) * .06 + .012 * Math.sin(rings.time.value * 1.3 + b.i * 2)); g.updateMatrixWorld(true);
-      if (b.v > .3 && ((p0 < DRIVE && b.p >= DRIVE) || (p0 > .9 && b.p < .2))) for (const t of b.model.tips) { const q = t.clone().applyMatrix4(g.matrixWorld); rings.add(q.x, b.y, q.z, 1.5, 2.6); }
+      const dips = b.n !== b.hits || (p0 > .9 && b.p < .2), lifts = p0 < DRIVE && b.p >= DRIVE, fx = -Math.sin(b.h), fz = -Math.cos(b.h); b.hits = b.n;
+      if (dips || (b.v > .3 && lifts)) for (const t of b.model.tips) { const q = t.clone().applyMatrix4(g.matrixWorld), hard = b.me ? .75 + .5 * (b.q ?? 1) : .8; rings.add(q.x, b.y, q.z, 1.5, 2.6); spray.burst(q.x, b.y, q.z, -fx, -fz, (dips ? 34 : 16) * (b.me ? 1 : .5), dips ? hard : hard * .7); }
+      if (b.v > 2.2 && Math.random() < dt * (b.me ? 34 : 10) * Math.min(1.6, b.v / 5)) { const s = Math.random() < .5 ? -1 : 1; spray.bow(b.x + fx * 3.5 - fz * s * .16, b.y, b.z + fz * 3.5 + fx * s * .16, fx, fz, -fz * s, fx * s, b.v); } // spray off the bow
       b.wake += b.v * dt; if (b.wake > 2.6) { b.wake = 0; const c = Math.sin(b.h), d = Math.cos(b.h); rings.add(b.x + c * 4.1, b.y, b.z + d * 4.1, .9, 2.2); }
     }
     follow(Math.min(1, dt * 4)); player.pos.set(me.x, me.y, me.z); player.state.yaw = me.h; player.state.camYaw = camH; U.uMan.value.set(1e6, 0, 1e6); if (mode === 'race') hud(dt);
     if (real && net?.racing && performance.now() - sendAt > 100) { sendAt = performance.now(); net.state({ x: me.x, z: me.z, h: me.h, v: me.v, n: me.n }); }
   }
-  return { group, solo, online, invite, leave, stroke, path, update, get on() { return mode !== 'off'; }, get riding() { return group.visible; }, get mode() { return mode; }, get boats() { return boats; }, get T() { return T; }, get me() { return me; }, keys };
+  return { group, solo, online, invite, leave, stroke, path, update, get on() { return mode !== 'off'; }, get riding() { return group.visible; }, get mode() { return mode; }, get boats() { return boats; }, get T() { return T; }, get me() { return me; }, get rush() { return me ? Math.min(1, me.v / 5) * (1.1 + (me.tempo - 1) * .6) : 0; }, keys }; // rush: how hard the motion blur pulls
 }
