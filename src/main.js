@@ -22,6 +22,9 @@ import { createPost } from './post.js';
 import { createParticles } from './particles.js';
 import { createCrowd } from './crowd.js';
 import { createTalk } from './talk.js';
+import { createRace } from './race.js';
+import { createPassport } from './passport.js';
+import { STUDENTS } from './students.js';
 
 const $ = id => document.getElementById(id);
 const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = text; };
@@ -69,13 +72,17 @@ async function main() {
     if (bannerOff && t > bannerOff) { bannerOff = 0; $('banner').classList.remove('on'); }
     if (t - nameAt < 250) return; nameAt = t; const { x, z } = player.pos, p = placeAt(places, x, z), s = p?.name || areaAt(data, x, z);
     if ($('where').textContent !== s) $('where').textContent = s;
-    if (p) { if (t - (seen.get(p) ?? -1e9) > 90000) { $('banner').firstElementChild.textContent = p.name; $('banner').lastElementChild.textContent = p.bank; $('banner').classList.add('on'); bannerOff = t + 3600; } seen.set(p, t); }
+    if (p) { if (!passport.visit(p) && t - (seen.get(p) ?? -1e9) > 90000) banner(p.name, p.bank); seen.set(p, t); }
   };
-  const map = createMap({ data, field, trees: trees16, pave, places, player, small: touch, onToggle: on => { player.pause(on); if (on) document.exitPointerLock?.(); else canvas.focus({ preventScroll: true }); } });
-  const title = createTitle({ camera, places, heightAt, onStart: () => { document.body.classList.add('playing'); player.pause(false); canvas.focus({ preventScroll: true }); setTimeout(() => $('hint').classList.add('gone'), 14000); } });
-  const talk = createTalk({ crowd, player, canvas, busy: () => title.on || map.open });
+  const banner = (a, b) => { $('banner').firstElementChild.textContent = a; $('banner').lastElementChild.textContent = b; $('banner').classList.add('on'); bannerOff = performance.now() + 3600; };
+  const rower = STUDENTS.find(s => s.name === 'Wren').at, freeze = on => { player.pause(on); if (on) document.exitPointerLock?.(); else canvas.focus({ preventScroll: true }); };
+  const passport = createPassport({ places, people: STUDENTS.map(s => s.name), banner, onAll: () => player.wear('#e3b23c'), onToggle: freeze });
+  const map = createMap({ data, field, trees: trees16, pave, places, player, small: touch, start: rower, onToggle: freeze });
+  const race = createRace({ scene, camera, player, canvas, heightAt, isWater: ground.isWater, home: [rower[0] + 1.6, rower[1] - 1.4], onStamp: k => passport.give(k) }); hide.push(race.group);
+  const title = createTitle({ camera, places, heightAt, onStart: () => { document.body.classList.add('playing'); player.pause(false); canvas.focus({ preventScroll: true }); setTimeout(() => $('hint').classList.add('gone'), 14000); const room = new URLSearchParams(location.search).get('row'); if (/^[a-z2-9]{6}$/.test(room || '')) race.online(room); } }); // ?row=... is a friend's invitation
+  const talk = createTalk({ crowd, player, canvas, busy: () => title.on || map.open || passport.open || race.on, acts: { row: l => race.solo(l), online: () => race.online(), invite: () => race.invite() }, onMeet: n => passport.met(n) });
   player.pause(true); player.update(0);
-  addEventListener('keydown', e => { if (title.on || talk.on || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyM') map.show(!map.open); else if (e.code === 'Escape' && map.open) map.show(false); });
+  addEventListener('keydown', e => { if (title.on || talk.on || race.on || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyM' && !passport.open) map.show(!map.open); else if (e.code === 'KeyP' && !map.open) passport.show(!passport.open); else if (e.code === 'Escape') { map.show(false); passport.show(false); } });
   let sharp = 1; const resize = () => {
     const w = innerWidth || 1280, h = innerHeight || 800, cap = (touch ? 1.6e6 : 2.5e6) * sharp;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(cap / (w * h)))); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -86,12 +93,12 @@ async function main() {
   const spot = { x: 0, z: 0 };
   const frame = dt => {
     renderer.info.reset(); reach.clear(); materials.step(dt); // one thin strip of the sharp textures a frame, then a slow fade
-    if (title.on) title.update(dt); else player.update(dt);
+    if (title.on) title.update(dt); else if (race.riding) race.update(dt); else player.update(dt);
     const fc = window.toolkit?.freeCam; if (fc) { if (fc.fov) { camera.fov = fc.fov; camera.updateProjectionMatrix(); } camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     sky.update(camera.position); const now = performance.now() / 1000 % 3600; terrain.update(now); grass.update(player.pos, now); trees.time.value = now;
     if (title.on || window.toolkit?.freeCam) { spot.x = camera.position.x; spot.z = camera.position.z; } else { spot.x = player.pos.x; spot.z = player.pos.z; }
-    camera.updateMatrixWorld(); crowd.update(dt, camera, spot, !title.on); talk.update(); bits.update(camera.position, player, now, !title.on);
-    shadow.update(renderer, scene, camera, hide, trees); mirrors.update(camera, [grass.mesh, bits.group]); trees.update(camera.position); if (!title.on) { name(performance.now()); map.draw(); }
+    camera.updateMatrixWorld(); crowd.update(dt, camera, spot, !title.on && !race.on); talk.update(); bits.update(camera.position, player, now, !title.on);
+    shadow.update(renderer, scene, camera, hide, trees); mirrors.update(camera, [grass.mesh, bits.group]); trees.update(camera.position); if (!title.on) { if (!race.on) name(performance.now()); map.draw(); }
     const st = player.state; post.render(scene, camera, !title.on && !st.paused && st.sprint && st.moving, dt);
   };
   // If the computer cannot keep up, step down: a little sharpness, then the costliest effects, one at a time. If none of it helps,
@@ -104,7 +111,7 @@ async function main() {
     if (share < .3) { stage = Math.max(1, stage - 1); return; } if (!before) before = mean;
     if (stage - 2 < STEPS.length) STEPS[stage - 2](); else { if (mean > before * .9) { sharp = 1; resize(); post.quality = q0; post.u.uSteps.value = steps0; U.uSoft.value = soft0; mirrors.enabled = true; } stage = -1; } };
   const info = { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, talk, post, mirrors, materials, U }); console.info('built', info);
+  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, talk, race, passport, post, mirrors, materials, U }); console.info('built', info);
   let last = performance.now(); renderer.setAnimationLoop(t => { frame(Math.min(.1, Math.max(0, t - last) / 1000)); relax(t - last); last = t; });
   clearTimeout(slow); bar(1, ''); title.ready(); if (new URLSearchParams(location.search).has('play')) title.start(); // ?play skips the title while testing
 }

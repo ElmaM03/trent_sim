@@ -30,7 +30,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   addEventListener('keydown', e => { if (st.paused || e.metaKey || e.ctrlKey) return; keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); jump(); } });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  dom.addEventListener('click', e => { if (e.pointerType !== 'touch') dom.requestPointerLock?.()?.catch?.(() => {}); });
+  dom.addEventListener('click', e => { if (!st.paused && e.pointerType !== 'touch') dom.requestPointerLock?.()?.catch?.(() => {}); });
   addEventListener('mousemove', e => {
     if (document.pointerLockElement !== dom) return;
     st.camYaw -= e.movementX * 0.0025;
@@ -39,7 +39,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
 
   // ---- touch: left half is a stick (push past the rim to run), right half looks around, a button jumps
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, eye = { id: null, x: 0, y: 0 }, ring = document.getElementById('stick');
-  const jump = () => { if (st.ground) { st.vy = 5; st.ground = false; } };
+  const jump = () => { if (st.ground && !st.paused) { st.vy = 5; st.ground = false; } };
   document.getElementById('jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
   dom.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse') return;
@@ -132,7 +132,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   }
 
   return {
-    rig, pos, state: st, update, people, surface,
+    rig, pos, state: st, update, people, surface, stick, wear: hero.wear,
     clear(x, z, y) { // could someone stand here with their feet at y?
       if (wet(x, z, y) || under(x, z, surface(x, z, y))) return false;
       for (const [a, b, r] of trunks.at(x, z)) if (Math.hypot(x - a, z - b) < r + .25) return false;

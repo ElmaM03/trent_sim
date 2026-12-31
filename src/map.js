@@ -26,9 +26,11 @@ function paint(data, field, trees, pave, places, small) {
   return { canvas: c, s, x0, z0 };
 }
 
+// where the rowing race starts: a little red flag
+const flag = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r * 1.35, 0, 7); g.fillStyle = PAPER; g.fill(); g.lineWidth = r * .16; g.strokeStyle = INK; g.stroke(); g.lineWidth = r * .2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-r * .45, r * .8); g.lineTo(-r * .45, -r * .8); g.stroke(); g.beginPath(); g.moveTo(-r * .45, -r * .8); g.lineTo(r * .75, -r * .38); g.lineTo(-r * .45, r * .06); g.fillStyle = '#c8452a'; g.fill(); g.restore(); };
 const arrow = (g, x, y, a, r) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .72, r * .8); g.lineTo(0, r * .42); g.lineTo(-r * .72, r * .8); g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * .5; g.strokeStyle = PAPER; g.stroke(); g.fillStyle = INK; g.fill(); g.restore(); };
 
-export function createMap({ data, field, trees, pave, places, player, small, onToggle }) {
+export function createMap({ data, field, trees, pave, places, player, small, onToggle, start }) {
   const base = paint(data, field, trees, pave, places, small), $ = id => document.getElementById(id), mini = $('mini'), mc = mini.querySelector('canvas'), mg = mc.getContext('2d'), panel = $('map'), fc = panel.querySelector('canvas'), fg = fc.getContext('2d'), dpr = () => Math.min(2, devicePixelRatio || 1);
   const SPAN = 95; // metres from you to the rim of the minimap
   let last = '';
@@ -38,6 +40,7 @@ export function createMap({ data, field, trees, pave, places, player, small, onT
     const h = px / 2, k = h / SPAN, a = state.camYaw; mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = C.land; mg.fillRect(0, 0, px, px);
     mg.translate(h, h); mg.rotate(a); mg.scale(k / base.s, k / base.s); mg.drawImage(base.canvas, (base.x0 - pos.x) * base.s, (base.z0 - pos.z) * base.s);
     mg.setTransform(1, 0, 0, 1, 0, 0); arrow(mg, h, h, a - state.yaw, px * .058);
+    if (start) { const u = px / mc.clientWidth, dx = (start[0] - pos.x) * k, dz = (start[1] - pos.z) * k, X = dx * Math.cos(a) - dz * Math.sin(a), Z = dx * Math.sin(a) + dz * Math.cos(a), l = Math.hypot(X, Z), f = Math.min(1, (h - 13 * u) / (l || 1)); flag(mg, h + X * f, h + Z * f, 8 * u); }
     const u = px / mc.clientWidth, nx = h + Math.sin(a) * (h - 13 * u), ny = h - Math.cos(a) * (h - 13 * u); mg.beginPath(); mg.arc(nx, ny, 9 * u, 0, 7); mg.fillStyle = PAPER; mg.fill(); mg.fillStyle = INK; mg.font = `600 ${12 * u}px ${getComputedStyle(document.body).fontFamily}`; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', nx, ny + u);
   }
 
@@ -50,7 +53,7 @@ export function createMap({ data, field, trees, pave, places, player, small, onT
     if (!open) return; const u = dpr(), w = fc.clientWidth, h = fc.clientHeight; if (!w || !h) return; if (fc.width !== Math.round(w * u) || fc.height !== Math.round(h * u)) { fc.width = Math.round(w * u); fc.height = Math.round(h * u); }
     const low = small ? 30 : 14, X = x => w / 2 + (x - v.x) * v.k, Z = z => h / 2 + (z - v.z) * v.k, f = getComputedStyle(document.body).fontFamily;
     fg.setTransform(u, 0, 0, u, 0, 0); fg.fillStyle = C.land; fg.fillRect(0, 0, w, h); fg.imageSmoothingQuality = 'high'; fg.drawImage(base.canvas, X(base.x0), Z(base.z0), base.canvas.width / base.s * v.k, base.canvas.height / base.s * v.k);
-    const px = X(player.pos.x), pz = Z(player.pos.z), used = [[px - 13, pz - 13, px + 13, pz + 13]]; fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.lineJoin = 'round';
+    const px = X(player.pos.x), pz = Z(player.pos.z), used = [[px - 13, pz - 13, px + 13, pz + 13]]; if (start) { const a = X(start[0]), b = Z(start[1]); used.push([a - 14, b - 14, a + 14, b + 14]); } fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.lineJoin = 'round';
     for (const p of [...places].sort((a, b) => a.tier - b.tier)) { // biggest names first; one that would cover another waits until you zoom in
       const size = p.tier === 1 ? 16 : 14; fg.font = `600 ${size}px ${f}`; const words = p.name.split(' '), wide = fg.measureText(p.name).width > 105 && words.length > 1, cut = Math.ceil(words.length / 2), rows = wide ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [p.name];
       const tw = Math.max(...rows.map(r => fg.measureText(r).width)) / 2 + 3, th = rows.length * size * .55 + 2, cx = X(p.at[0]), cz = Z(p.at[1]);
@@ -59,6 +62,7 @@ export function createMap({ data, field, trees, pave, places, player, small, onT
       used.push([spot[0] - tw, spot[1] - th, spot[0] + tw, spot[1] + th]);
       rows.forEach((r, i) => { const y = spot[1] + (i - (rows.length - 1) / 2) * size * 1.08; fg.strokeStyle = 'rgb(243 232 207 / .92)'; fg.lineWidth = 4; fg.strokeText(r, spot[0], y); fg.fillStyle = INK; fg.fillText(r, spot[0], y); });
     }
+    if (start) flag(fg, X(start[0]), Z(start[1]), 9);
     arrow(fg, px, pz, -player.state.yaw, 11);
     const m = [50, 100, 200, 500].find(q => q * v.k > 60) || 500, l = m * v.k; fg.strokeStyle = INK; fg.lineWidth = 2; fg.beginPath(); fg.moveTo(16, h - 24 - low); fg.lineTo(16, h - 18 - low); fg.lineTo(16 + l, h - 18 - low); fg.lineTo(16 + l, h - 24 - low); fg.stroke(); fg.font = `600 13px ${f}`; fg.textAlign = 'left'; fg.lineWidth = 4; fg.strokeStyle = 'rgb(243 232 207 / .92)'; fg.strokeText(`${m} m`, 16, h - 34 - low); fg.fillStyle = INK; fg.fillText(`${m} m`, 16, h - 34 - low);
   }

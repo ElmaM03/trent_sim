@@ -2,10 +2,15 @@
 // at: [x, z], face: which way they look (degrees, 0 = north, 90 = east). pose: idle, phone, book, wave.
 // talk: `hi` is the first thing they say; each choice is [what you say, what they answer, next choices (optional)].
 export const STUDENTS = [
+  { name: 'Wren', at: [-164, 592], face: 75, pose: 'wave', look: { top: '#2f6b4a', hair: 3, hat: 0, skin: 0 }, hi: 'Welcome to the Rowing Club! The river is flat and there is a free boat. Five hundred metres, down to Faryon Bridge. Fancy a race?', talk: [
+    ['Race a crew', 'Good. Who do you want to line up against?', [['The learn-to-row crew', '@row easy'], ['The club crew', '@row steady'], ['The varsity crew', '@row fast']]],
+    ['Race other people', 'Brave. Anyone who is online, or somebody you know?', [['Anyone online', '@online'], ['A friend, by link', '@invite']]],
+    ['How do I row?', 'It is all rhythm. Press Space, or the Row button, each time the marker reaches the green. Steer with A and D, or your left thumb.', [['What if I rush?', 'You catch a crab. The blade gets stuck and the boat stops dead. Slow is smooth, smooth is fast.'], ['Got it.', 'Then come and get a boat.']]],
+    ['Maybe later.', 'The river is not going anywhere. Well, it is. But it keeps coming.']] },
   { name: 'Maya', at: [2, 3.6], face: 60, pose: 'wave', look: { top: '#b8452f', hair: 2, hat: 0 }, hi: 'Hey! Best view on campus, right here. I stop on this bridge every single morning.', talk: [
     ['What bridge is this?', 'Faryon Bridge. It ties the two banks together, so everybody crosses it sooner or later.', [['Which side is which?', 'Bata Library and Champlain are on the West Bank. Otonabee, Gzowski and the science buildings are on the East Bank.'], ['Thanks!', 'Any time. Mind the wind!']]],
     ['Where should I go first?', 'Bata Library. Walk straight across the bridge and it will be right in front of you.'],
-    ['Just passing through.', 'Fair enough. Enjoy the leaves!']] },
+    ['What is there to do?', 'Go race a boat! Follow the river downstream to the Rowing Club and find Wren by the dock. The red flag on the map marks it.', [['And after that?', 'Fill your passport. There is a stamp for every place on campus.'], ['On my way!', 'Pull hard! The finish line is just past me, so I will be watching.']]]] },
   { name: 'Theo', at: [-60, 31], face: 100, pose: 'book', look: { top: '#3d5a80', hair: 1, hat: 0, glasses: 1 }, hi: 'Shh. Kidding, we are outside. I have a paper due and I came out here to avoid it.', talk: [
     ['What is it about?', 'Rivers. I figured if I sat next to one, it would write itself.', [['Did it?', 'The river has given me one sentence. It was a good sentence, though.'], ['Good luck.', 'I will take all the luck you have got.']]],
     ['Is the library busy?', 'It fills up when midterms get close. Go early if you want a window seat.'],

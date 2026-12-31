@@ -270,3 +270,11 @@ Every building and area on the list was compared with Google Street View from th
 - **Timing:** `bench()` misleads in Low Power Mode, because the graphics chip slows down between synced frames. Time runs of 40 frames with one sync at the end, and alternate the versions.
 - The grass, leaf, asphalt and bark patterns are invented. Only positions and tree heights are measured.
 - **Ground under floors:** `makeHeightField` presses the 4 m ground grid down (65 cm at most per step) where it broke up through a plaza laid over it. Steps and floors mostly set into a slope are left alone.
+
+## Rowing race and passport (December 31, 2026)
+- **Start:** talk to Wren (invented) by the Rowing Club's launching dock at (-164, 592). A red flag marks the spot on both maps.
+- **Course** (`race.js`): 500 m down the middle of the river, from just downstream of the club to 55 m short of the origin, before Faryon Bridge. The river's line comes from the map; lanes, buoys and flags are made up.
+- **Rowing:** press again as the marker reaches the green. Perfect is within 0.13 s, good within 0.3 s, too soon nearly stops the boat, so mashing loses. The boat follows three quarters of each bend by itself.
+- **Balance** (simulated rowers): near-perfect about 1:25, average about 1:38. Crews: learn-to-row about 1:57, club about 1:40, varsity about 1:28. Change `LEVEL` to tune.
+- **Online** (`net.js`): browsers connect directly (WebRTC). The free PeerJS cloud service introduces them; its library loads from unpkg only when someone picks online play. Nothing else is stored or sent. Up to 4 boats, first in hosts, club crew fills empty lanes. Six public rooms, or a private one by link (`?row=code`). Names come from a fixed list, so nobody can type anything to strangers. Messages are checked before use. Racers can technically see each other's network address, which is normal for direct connections. If the host quits, the others finish without each other.
+- **Passport** (`passport.js`): 33 stamps, one per named place plus four deeds. All 29 places earn a golden toque and scarf. Stamps and the best time live in the browser's own storage.

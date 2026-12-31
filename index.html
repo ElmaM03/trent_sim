@@ -17,7 +17,7 @@
 <style>
   /* One paper colour, one ink, one typeface. Hierarchy comes from size and opacity only. */
   :root { --paper: #f3e8cf; --ink: #33291d; --rust: #a9492c; --t: env(safe-area-inset-top); --r: env(safe-area-inset-right); --b: env(safe-area-inset-bottom); --l: env(safe-area-inset-left); }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); font: 500 16px/1.4 Vollkorn, 'Iowan Old Style', Georgia, serif; color: var(--ink); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); font: 500 16px/1.4 Vollkorn, 'Iowan Old Style', Georgia, serif; font-variant-numeric: lining-nums; color: var(--ink); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   :focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
@@ -67,6 +67,23 @@
   .touch:has(#ask:not([hidden])) #hint { display: none; }
   .talking #hint, .talking #banner, .talking #jump { display: none !important; }
 
+  /* the rowing race, its lobby and results, and the passport */
+  .racing #where, .racing #hint, .racing #banner, .racing #ask, .racing #jump, .racing #stamps { display: none !important; }
+  #stamps { position: fixed; top: calc(16px + var(--t)); left: calc(16px + var(--l)); padding: 9px 16px 8px; min-height: 44px; border-radius: 8px; background: var(--paper); font-weight: 600; } #stamps:hover { background: #fff8e8; } #stamps b { margin-right: 8px; font-weight: 700; }
+  #rowTop { position: fixed; top: calc(16px + var(--t)); left: calc(16px + var(--l)); padding: 11px 20px 10px; border-radius: 8px; background: var(--paper); font-variant-numeric: tabular-nums lining-nums; } #rowPlace { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; } #rowTop span { display: block; line-height: 1.3; }
+  #quit { position: fixed; top: calc(136px + var(--t)); left: calc(16px + var(--l)); min-height: 44px; padding: 8px 16px 7px; border-radius: 8px; background: var(--paper); font-weight: 600; } #quit:hover { background: #fff8e8; }
+  #rowSay { position: fixed; left: 50%; bottom: calc(112px + var(--b)); transform: translateX(-50%); font-size: 26px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 4px var(--paper), 0 0 8px var(--paper), 0 0 14px var(--paper), 0 0 14px var(--paper); pointer-events: none; } #rowSay.best { color: #1f5a3b; } #rowSay.bad { color: #8f3b22; } #rowSay.count { bottom: 56vh; font-size: clamp(54px, 9vw, 110px); line-height: 1; }
+  #stroke { position: fixed; left: 50%; bottom: calc(66px + var(--b)); transform: translateX(-50%); width: min(420px, calc(100vw - 48px)); height: 30px; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 4px var(--paper); overflow: hidden; }
+  #stroke i { position: absolute; top: 0; bottom: 0; } #stroke .good { left: var(--g0); width: var(--g1); background: #b9cf9c; } #stroke .best { left: var(--b0); width: var(--b1); background: #3f8a5c; } #stroke .now { left: var(--at); width: 6px; margin-left: -3px; border-radius: 3px; background: var(--ink); }
+  #rowKeys { position: fixed; left: 50%; bottom: calc(32px + var(--b)); transform: translateX(-50%); white-space: nowrap; text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper), 0 0 10px var(--paper); pointer-events: none; }
+  #row { display: none; position: fixed; right: calc(20px + var(--r)); bottom: calc(118px + var(--b)); width: 104px; height: 104px; border-radius: 50%; background: var(--rust); color: #fff8e8; font-size: 22px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; } #row:active { background: #7c321c; } .touch #row { display: block; } .touch #rowSay:not(.count) { bottom: calc(240px + var(--b)); }
+  #sheet { position: fixed; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; box-sizing: border-box; padding: 24px 28px 26px; border-radius: 12px; background: var(--paper); } #sheet h2, #passport h2 { margin: 0; font-size: 32px; line-height: 1.1; letter-spacing: -.01em; }
+  #sheetBody { margin: 14px 0 18px; display: grid; gap: 6px; font-variant-numeric: tabular-nums lining-nums; } .line { display: flex; justify-content: space-between; padding: 7px 12px 6px; border-radius: 6px; background: rgb(51 41 29 / .06); } .line.you { background: rgb(169 73 44 / .18); font-weight: 700; }
+  #sheetButtons { display: grid; gap: 7px; } #sheetButtons button { min-height: 46px; padding: 10px 14px 9px; border-radius: 8px; background: rgb(51 41 29 / .1); font-weight: 600; font-size: 17px; } #sheetButtons button:hover { background: rgb(51 41 29 / .18); } #sheetButtons button:first-child { background: var(--rust); color: #fff8e8; } #sheetButtons button:first-child:hover { background: #8f3b22; }
+  #passport { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(51 41 29 / .45); } #passport .book { position: relative; width: min(900px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; box-sizing: border-box; padding: 26px 28px 30px; border-radius: 12px; background: var(--paper); } #passport h2 { padding-right: 90px; } #passport p { margin: 8px 90px 18px 0; max-width: 34em; }
+  #passClose { position: absolute; top: 20px; right: 20px; min-height: 46px; padding: 8px 16px 7px; border-radius: 8px; background: rgb(51 41 29 / .1); font-weight: 600; font-size: 17px; }
+  #passList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; } #passList li { padding: 12px 14px 10px; border-radius: 8px; background: rgb(51 41 29 / .06); line-height: 1.2; } #passList b { display: block; font-weight: 600; } #passList span { font-size: 14px; } #passList .got { background: #2f6b4a; color: #fff8e8; } #passList .got b { font-weight: 700; }
+
   #jump, #stick { display: none; position: fixed; border-radius: 50%; }
   #jump { right: calc(24px + var(--r)); bottom: calc(56px + var(--b)); width: 80px; height: 80px; background: rgb(243 232 207 / .88); font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
   #stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgb(243 232 207 / .4); pointer-events: none; }
@@ -75,12 +92,15 @@
   .touch #map .in { bottom: calc(100px + var(--b)); } .touch #map .out { bottom: calc(44px + var(--b)); }
   .touch #credit { font-size: 10px; right: auto; left: 0; border-radius: 0 6px 0 0; }
   @media (max-width: 700px), (max-height: 500px) {
+    #passport { align-items: start; padding-top: calc(12px + var(--t)); box-sizing: border-box; } #passport .book { max-height: calc(100dvh - 68px - var(--t)); padding: 20px 18px 22px; } #passport h2 { font-size: 26px; } #passport p { margin-right: 0; } #passClose { top: 12px; right: 12px; }
+    #rowTop { padding: 8px 14px 7px; } #rowPlace { font-size: 22px; } #quit { top: calc(118px + var(--t)); } #rowSay { font-size: 22px; }
     #mini, #where { width: 112px; } #mini { height: 112px; top: calc(12px + var(--t)); right: calc(12px + var(--r)); } #where { top: calc(134px + var(--t)); right: calc(12px + var(--r)); font-size: 14px; }
     #map .sheet { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
     #hint { white-space: normal; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; text-align: center; } .touch #hint { bottom: calc(160px + var(--b)); }
   }
   @media (max-aspect-ratio: 1) { #title::after { background: linear-gradient(0deg, rgb(243 232 207 / .97) 34%, rgb(243 232 207 / .82) 48%, rgb(243 232 207 / 0) 68%); } #banner { top: calc(190px + var(--t)); } }
   @media (max-height: 500px) { #title { padding-bottom: calc(26px + var(--b)); } #title h1 { font-size: 44px; } #title p { margin-top: 8px; font-size: 16px; } #title .foot { min-height: 90px; margin-top: 14px; } .keys { margin-top: 10px; } #banner { top: 16px; } }
+  @media (max-height: 500px) { #row { bottom: calc(44px + var(--b)); } .touch #rowSay:not(.count) { bottom: calc(108px + var(--b)); } .touch #stroke { width: 40vw; } }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 </style>
 </head>
@@ -91,9 +111,16 @@
   <button id="mini" aria-label="Open the campus map"><canvas></canvas></button>
   <div id="where"></div>
   <div id="banner" role="status"><b></b><span></span></div>
-  <div id="hint"><span class="desk">Click to look around · WASD to walk · Shift to run · Space to jump · E to talk · M for the map</span><span class="hand">Left thumb walks, push further to run. Right thumb looks around.</span></div>
+  <div id="hint"><span class="desk">Click to look around · WASD to walk · Shift to run · Space to jump · E to talk · M for the map · P for your passport</span><span class="hand">Left thumb walks, push further to run. Right thumb looks around.</span></div>
   <button id="ask" hidden><kbd>E</kbd><span></span></button>
   <div id="talk" role="dialog" aria-labelledby="who" hidden><div id="who"></div><p id="says" aria-live="polite"></p><div id="answers"></div></div>
+  <button id="stamps" aria-label="Open your passport"><b>Passport</b><span></span></button>
+  <div id="race" hidden>
+    <div id="rowTop"><b id="rowPlace"></b><span id="rowLeft"></span><span id="rowTime"></span></div><button id="quit">Leave race</button>
+    <div id="rowSay" role="status"></div><div id="stroke"><i class="good"></i><i class="best"></i><i class="now"></i></div>
+    <div id="rowKeys"><span class="desk">Space in the green to row · A and D to steer</span><span class="hand">Tap Row in the green · left thumb steers</span></div><button id="row">Row</button>
+  </div>
+  <div id="sheet" role="dialog" aria-labelledby="sheetTitle" hidden><h2 id="sheetTitle"></h2><div id="sheetBody" aria-live="polite"></div><div id="sheetButtons"></div></div>
   <div id="stick"><i></i></div><button id="jump">Jump</button>
 </div>
 <main id="title">
@@ -106,6 +133,7 @@
   </div>
 </main>
 <div id="map" role="dialog" aria-label="Campus map" hidden><div class="sheet"><canvas></canvas><button class="close">Close</button><button class="in" aria-label="Zoom in">+</button><button class="out" aria-label="Zoom out">−</button></div></div>
+<div id="passport" role="dialog" aria-labelledby="passTitle" hidden><div class="book"><h2 id="passTitle">Campus passport</h2><p id="passCount"></p><button id="passClose">Close</button><ul id="passList"></ul></div></div>
 <div id="credit">© OpenStreetMap contributors</div>
 <script type="module" src="src/main.js"></script>
 </body>
