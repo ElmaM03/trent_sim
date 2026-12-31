@@ -63,4 +63,7 @@ export function placeAt(places, x, z) { // the closest named place you are stand
   }
   return best;
 }
+export function gapTo(p, x, z) { // metres from a place's walls, 0 inside
+  let d = 1e9; for (const r of p.rings) { if (inside(r, x, z)) return 0; for (const q of r) for (let i = 0; i < q.length; i++) d = Math.min(d, toSeg(x, z, q[i], q[(i + 1) % q.length])); } return d;
+}
 export const areaAt = (data, x, z) => { const a = data.areas.find(q => q.name && q.k !== 'campus' && q.k !== 'water' && inside(q.rings.map(toPts), x, z)); return a?.name || 'Symons Campus'; };

@@ -33,18 +33,23 @@ const oars = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.arc
   g.restore(); };
 const arrow = (g, x, y, a, r) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .72, r * .8); g.lineTo(0, r * .42); g.lineTo(-r * .72, r * .8); g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * .5; g.strokeStyle = PAPER; g.stroke(); g.fillStyle = INK; g.fill(); g.restore(); };
 
-export function createMap({ data, field, trees, pave, places, player, small, onToggle, start, onGo }) {
+// where Late for Class starts: a school bell on rust
+const bell = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r * 1.45, 0, 7); g.fillStyle = '#a9492c'; g.fill(); g.lineWidth = r * .22; g.strokeStyle = PAPER; g.stroke(); g.fillStyle = '#f0c04a'; g.beginPath(); g.moveTo(-r * .85, r * .5); g.quadraticCurveTo(-r * .55, r * .3, -r * .55, -r * .15); g.arc(0, -r * .2, r * .55, Math.PI, 0); g.quadraticCurveTo(r * .55, r * .3, r * .85, r * .5); g.closePath(); g.fill(); g.beginPath(); g.arc(0, r * .7, r * .2, 0, 7); g.arc(0, -r * .85, r * .13, 0, 7); g.fill(); g.restore(); };
+const flag = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r * 1.45, 0, 7); g.fillStyle = '#e0a030'; g.fill(); g.lineWidth = r * .22; g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.fillRect(-r * .5, -r * .85, r * .2, r * 1.75); g.beginPath(); g.moveTo(-r * .3, -r * .85); g.lineTo(r * .75, -r * .4); g.lineTo(-r * .3, r * .1); g.fill(); g.restore(); };
+const ICON = { oars, bell };
+
+export function createMap({ data, field, trees, pave, places, player, small, onToggle, games = [], onGo }) {
   const base = paint(data, field, trees, pave, places, small), $ = id => document.getElementById(id), mini = $('mini'), mc = mini.querySelector('canvas'), mg = mc.getContext('2d'), panel = $('map'), fc = panel.querySelector('canvas'), fg = fc.getContext('2d'), dpr = () => Math.min(2, devicePixelRatio || 1);
-  const ROW = start && { name: 'Rowing race', bank: 'Talk to Wren to start', at: start, tier: 0, rings: [], go: [start[0] + 1.6, start[1] - 1.4], look: start }; // not a place with a stamp, but you can go there
+  const GAMES = games.map(g => ({ tier: 0, rings: [], look: g.at, ...g })); // not places with a stamp, but you can go there
   const SPAN = 95; // metres from you to the rim of the minimap
-  let last = '';
-  function draw() { // once a frame: a turned crop of the painted map, you in the middle, the way you look is up
+  let last = '', goal = null;
+  function draw(to = null) { goal = to; // once a frame: a turned crop of the painted map, you in the middle, the way you look is up
     const px = Math.round(mc.clientWidth * dpr()); if (!px) return; if (mc.width !== px) { mc.width = mc.height = px; last = ''; }
-    const { pos, state } = player, key = [pos.x.toFixed(1), pos.z.toFixed(1), state.camYaw.toFixed(2), state.yaw.toFixed(2)].join(); if (key === last) return; last = key;
+    const { pos, state } = player, key = [pos.x.toFixed(1), pos.z.toFixed(1), state.camYaw.toFixed(2), state.yaw.toFixed(2), to?.name].join(); if (key === last) return; last = key;
     const h = px / 2, k = h / SPAN, a = state.camYaw; mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = C.land; mg.fillRect(0, 0, px, px);
     mg.translate(h, h); mg.rotate(a); mg.scale(k / base.s, k / base.s); mg.drawImage(base.canvas, (base.x0 - pos.x) * base.s, (base.z0 - pos.z) * base.s);
     mg.setTransform(1, 0, 0, 1, 0, 0); arrow(mg, h, h, a - state.yaw, px * .058);
-    if (start) { const u = px / mc.clientWidth, dx = (start[0] - pos.x) * k, dz = (start[1] - pos.z) * k, X = dx * Math.cos(a) - dz * Math.sin(a), Z = dx * Math.sin(a) + dz * Math.cos(a), l = Math.hypot(X, Z), f = Math.min(1, (h - 13 * u) / (l || 1)); oars(mg, h + X * f, h + Z * f, 8.5 * u); }
+    const pin = (icon, [ax, az]) => { const u = px / mc.clientWidth, dx = (ax - pos.x) * k, dz = (az - pos.z) * k, X = dx * Math.cos(a) - dz * Math.sin(a), Z = dx * Math.sin(a) + dz * Math.cos(a), l = Math.hypot(X, Z), f = Math.min(1, (h - 13 * u) / (l || 1)); icon(mg, h + X * f, h + Z * f, 8.5 * u); }; if (to) pin(flag, to.go); else for (const g of GAMES) pin(ICON[g.icon], g.at);
     const u = px / mc.clientWidth, nx = h + Math.sin(a) * (h - 13 * u), ny = h - Math.cos(a) * (h - 13 * u); mg.beginPath(); mg.arc(nx, ny, 9 * u, 0, 7); mg.fillStyle = PAPER; mg.fill(); mg.fillStyle = INK; mg.font = `600 ${12 * u}px ${getComputedStyle(document.body).fontFamily}`; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', nx, ny + u);
   }
 
@@ -57,19 +62,19 @@ export function createMap({ data, field, trees, pave, places, player, small, onT
     if (!open) return; const u = dpr(), w = fc.clientWidth, h = fc.clientHeight; if (!w || !h) return; if (fc.width !== Math.round(w * u) || fc.height !== Math.round(h * u)) { fc.width = Math.round(w * u); fc.height = Math.round(h * u); }
     const low = small ? 30 : 14, X = x => w / 2 + (x - v.x) * v.k, Z = z => h / 2 + (z - v.z) * v.k, f = getComputedStyle(document.body).fontFamily;
     fg.setTransform(u, 0, 0, u, 0, 0); fg.fillStyle = C.land; fg.fillRect(0, 0, w, h); fg.imageSmoothingQuality = 'high'; fg.drawImage(base.canvas, X(base.x0), Z(base.z0), base.canvas.width / base.s * v.k, base.canvas.height / base.s * v.k);
-    const px = X(player.pos.x), pz = Z(player.pos.z), used = [[px - 13, pz - 13, px + 13, pz + 13]]; tags = []; if (start) { const a = X(start[0]), b = Z(start[1]); used.push([a - 16, b - 16, a + 16, b + 16]); tags.push([a - 18, b - 18, a + 18, b + 18, ROW]); }
-    if (hot && hot !== ROW) { fg.save(); fg.translate(X(0), Z(0)); fg.scale(v.k, v.k); fg.beginPath(); for (const r of hot.rings) for (const q of r) { q.forEach(([x, z], i) => fg[i ? 'lineTo' : 'moveTo'](x, z)); fg.closePath(); } if (hot.rings.length) { fg.fillStyle = '#e0a030'; fg.fill('evenodd'); } fg.beginPath(); if (hot.line) hot.line.forEach(([x, z], i) => fg[i ? 'lineTo' : 'moveTo'](x, z)); else if (hot.r) fg.arc(...hot.at, hot.r, 0, 7); fg.lineWidth = 4 / v.k; fg.strokeStyle = '#e0a030'; fg.stroke(); fg.restore(); }
+    const px = X(player.pos.x), pz = Z(player.pos.z), used = [[px - 13, pz - 13, px + 13, pz + 13]]; tags = []; for (const q of GAMES) { const a = X(q.at[0]), b = Z(q.at[1]); used.push([a - 16, b - 16, a + 16, b + 16]); tags.push([a - 18, b - 18, a + 18, b + 18, q]); }
+    if (hot && !hot.icon) { fg.save(); fg.translate(X(0), Z(0)); fg.scale(v.k, v.k); fg.beginPath(); for (const r of hot.rings) for (const q of r) { q.forEach(([x, z], i) => fg[i ? 'lineTo' : 'moveTo'](x, z)); fg.closePath(); } if (hot.rings.length) { fg.fillStyle = '#e0a030'; fg.fill('evenodd'); } fg.beginPath(); if (hot.line) hot.line.forEach(([x, z], i) => fg[i ? 'lineTo' : 'moveTo'](x, z)); else if (hot.r) fg.arc(...hot.at, hot.r, 0, 7); fg.lineWidth = 4 / v.k; fg.strokeStyle = '#e0a030'; fg.stroke(); fg.restore(); }
     fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.lineJoin = 'round';
-    for (const p of [...places, ...(start ? [ROW] : [])].sort((a, b) => a.tier - b.tier)) { // biggest names first; one that would cover another waits until you zoom in
+    for (const p of [...places, ...GAMES].sort((a, b) => a.tier - b.tier)) { // biggest names first; one that would cover another waits until you zoom in
       const size = p.tier === 1 ? 16 : 14; fg.font = `600 ${size}px ${f}`; const words = p.name.split(' '), wide = fg.measureText(p.name).width > 105 && words.length > 1, cut = Math.ceil(words.length / 2), rows = wide ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [p.name];
       const tw = Math.max(...rows.map(r => fg.measureText(r).width)) / 2 + 3, th = rows.length * size * .55 + 2, cx = X(p.at[0]), cz = Z(p.at[1]);
       if (cx + tw < 0 || cz + th < 0 || cx - tw > w || cz - th > h) continue;
-      const m = p === ROW ? 18 : 9, spot = [[0, 0], [0, -th - m], [0, th + m], [tw + m, 0], [-tw - m, 0]].map(([a, b]) => [cx + a, cz + b]).find(([a, b]) => a - tw > 2 && a + tw < w - 2 && b - th > 2 && b + th < h - 2 && !used.some(q => a - tw < q[2] && a + tw > q[0] && b - th < q[3] && b + th > q[1])); if (!spot) continue;
+      const m = p.icon ? 18 : 9, spot = [[0, 0], [0, -th - m], [0, th + m], [tw + m, 0], [-tw - m, 0]].map(([a, b]) => [cx + a, cz + b]).find(([a, b]) => a - tw > 2 && a + tw < w - 2 && b - th > 2 && b + th < h - 2 && !used.some(q => a - tw < q[2] && a + tw > q[0] && b - th < q[3] && b + th > q[1])); if (!spot) continue;
       used.push([spot[0] - tw, spot[1] - th, spot[0] + tw, spot[1] + th]);
       tags.push([spot[0] - tw - 3, spot[1] - th - 3, spot[0] + tw + 3, spot[1] + th + 3, p]);
       rows.forEach((r, i) => { const y = spot[1] + (i - (rows.length - 1) / 2) * size * 1.08; fg.strokeStyle = 'rgb(243 232 207 / .92)'; fg.lineWidth = 4; fg.strokeText(r, spot[0], y); fg.fillStyle = p === hot ? '#8f3b22' : INK; fg.fillText(r, spot[0], y); });
     }
-    if (start) oars(fg, X(start[0]), Z(start[1]), hot === ROW ? 12 : 10);
+    for (const q of GAMES) ICON[q.icon](fg, X(q.at[0]), Z(q.at[1]), hot === q ? 12 : 10); if (goal) flag(fg, X(goal.go[0]), Z(goal.go[1]), 13);
     arrow(fg, px, pz, -player.state.yaw, 11);
     const m = [50, 100, 200, 500].find(q => q * v.k > 60) || 500, l = m * v.k; fg.strokeStyle = INK; fg.lineWidth = 2; fg.beginPath(); fg.moveTo(16, h - 24 - low); fg.lineTo(16, h - 18 - low); fg.lineTo(16 + l, h - 18 - low); fg.lineTo(16 + l, h - 24 - low); fg.stroke(); fg.font = `600 13px ${f}`; fg.textAlign = 'left'; fg.lineWidth = 4; fg.strokeStyle = 'rgb(243 232 207 / .92)'; fg.strokeText(`${m} m`, 16, h - 34 - low); fg.fillStyle = INK; fg.fillText(`${m} m`, 16, h - 34 - low);
   }

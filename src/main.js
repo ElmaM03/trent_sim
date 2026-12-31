@@ -23,6 +23,7 @@ import { createParticles } from './particles.js';
 import { createCrowd } from './crowd.js';
 import { createTalk } from './talk.js';
 import { createRace } from './race.js';
+import { createLate } from './late.js';
 import { createPassport } from './passport.js';
 import { STUDENTS } from './students.js';
 import { createMascots, makeCrown, hintFrom, MASCOTS } from './mascots.js';
@@ -72,21 +73,22 @@ async function main() {
   const places = findPlaces(data), seen = new Map(); let nameAt = 0, bannerOff = 0;
   const name = t => {
     if (bannerOff && t > bannerOff) { bannerOff = 0; $('banner').classList.remove('on'); }
-    if (t - nameAt < 250) return; nameAt = t; const { x, z } = player.pos, p = placeAt(places, x, z), s = p?.name || areaAt(data, x, z);
+    if (t - nameAt < 250 || late.quiet) return; nameAt = t; const { x, z } = player.pos, p = placeAt(places, x, z), s = p?.name || areaAt(data, x, z);
     if ($('where').textContent !== s) $('where').textContent = s;
     if (p) { if (!passport.visit(p) && t - (seen.get(p) ?? -1e9) > 90000) banner(p.name, p.bank); seen.set(p, t); }
   };
   const banner = (a, b) => { $('banner').firstElementChild.textContent = a; $('banner').lastElementChild.textContent = b; $('banner').classList.add('on'); bannerOff = performance.now() + 3600; };
-  const rower = STUDENTS.find(s => s.name === 'Wren').at, freeze = on => { player.pause(on); if (on) document.exitPointerLock?.(); else canvas.focus({ preventScroll: true }); };
+  const rower = STUDENTS.find(s => s.name === 'Wren').at, host = STUDENTS.find(s => s.name === 'Remy').at, freeze = on => { player.pause(on); if (on) document.exitPointerLock?.(); else canvas.focus({ preventScroll: true }); };
   const passport = createPassport({ places, people: STUDENTS.map(s => s.name), mascots: MASCOTS, banner, onAll: () => player.wear('#e3b23c'), onMascots: () => player.crown(makeCrown()), onToggle: freeze });
-  const map = createMap({ data, field, trees: trees16, pave, places, player, small: touch, start: rower, onToggle: freeze, onGo: p => { if (race.on) return; const v = $('veil'), to = p.go || p.at, yaw = Math.atan2(to[0] - (p.look || p.at)[0], to[1] - (p.look || p.at)[1]); // a click on the map takes you there
+  const map = createMap({ data, field, trees: trees16, pave, places, player, small: touch, games: [{ name: 'Rowing race', bank: 'Talk to Wren to start', at: rower, icon: 'oars', go: [rower[0] + 1.6, rower[1] - 1.4] }, { name: 'Late for Class', bank: 'Talk to Remy to start', at: host, icon: 'bell', go: [host[0] - .8, host[1] - 1.7] }], onToggle: freeze, onGo: p => { if (race.on) return; if (late.on) { map.show(false); banner('No teleporting to class', 'You have to run for it'); return; } const v = $('veil'), to = p.go || p.at, yaw = Math.atan2(to[0] - (p.look || p.at)[0], to[1] - (p.look || p.at)[1]); // a click on the map takes you there
     v.style.transition = 'none'; v.style.opacity = 1; map.show(false); player.go(...to); player.look(yaw, -.1); player.state.yaw = yaw; banner(p.name, p.bank); setTimeout(() => { v.style.transition = 'opacity .5s'; v.style.opacity = 0; setTimeout(() => { v.style.transition = ''; }, 520); }, 160); } });
   const race = createRace({ scene, camera, player, canvas, heightAt, isWater: ground.isWater, home: [rower[0] + 1.6, rower[1] - 1.4], onStamp: k => passport.give(k) }); hide.push(race.group);
-  const title = createTitle({ camera, places, heightAt, onStart: () => { document.body.classList.add('playing'); player.pause(false); canvas.focus({ preventScroll: true }); setTimeout(() => $('hint').classList.add('gone'), 14000); const room = new URLSearchParams(location.search).get('row'); if (/^[a-z2-9]{6}$/.test(room || '')) race.online(room); } }); // ?row=... is a friend's invitation
-  const talk = createTalk({ crowd, player, canvas, busy: () => title.on || map.open || passport.open || race.on, acts: { row: l => race.solo(l), online: () => race.online(), invite: () => race.invite() }, onMeet: p => { if (!p.guest) passport.met(p.name); }, onEnd: p => { if (p.guest) passport.catch(p.who); }, hint: n => hintFrom(n, passport.found) });
+  const late = createLate({ scene, player, crowd, places, small: touch, canvas, banner, away: () => race.riding, can: () => !title.on && !race.on, clear: () => { map.show(false); passport.show(false); talk.end(); if (document.activeElement !== canvas) canvas.focus({ preventScroll: true }); } }); hide.push(late.fx.group);
+  const title = createTitle({ camera, places, heightAt, onStart: () => { document.body.classList.add('playing'); player.pause(false); late.start(); canvas.focus({ preventScroll: true }); setTimeout(() => $('hint').classList.add('gone'), 14000); const room = new URLSearchParams(location.search).get('row'); if (/^[a-z2-9]{6}$/.test(room || '')) race.online(room); } }); // ?row=... is a friend's invitation
+  const talk = createTalk({ crowd, player, canvas, busy: () => title.on || map.open || passport.open || race.on || late.on || !!player.state.fly, acts: { class: () => late.open(), row: l => race.solo(l), online: () => race.online(), invite: () => race.invite() }, onMeet: p => { if (!p.guest) passport.met(p.name); }, onEnd: p => { if (p.guest) passport.catch(p.who); }, hint: n => hintFrom(n, passport.found) });
   for (const p of mascots.list) p.met = passport.found(p.id);
   player.pause(true); player.update(0);
-  addEventListener('keydown', e => { if (title.on || talk.on || race.on || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyM' && !passport.open) map.show(!map.open); else if (e.code === 'KeyP' && !map.open) passport.show(!passport.open); else if (e.code === 'Escape') { map.show(false); passport.show(false); } });
+  addEventListener('keydown', e => { if (title.on || talk.on || race.on || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyM' && !passport.open) map.show(!map.open); else if (e.code === 'KeyP' && !map.open && !late.on) passport.show(!passport.open); else if (e.code === 'Escape') { map.show(false); passport.show(false); } });
   let sharp = 1; const resize = () => {
     const w = innerWidth || 1280, h = innerHeight || 800, cap = (touch ? 1.6e6 : 2.5e6) * sharp;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(cap / (w * h)))); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -101,21 +103,21 @@ async function main() {
     const fc = window.toolkit?.freeCam; if (fc) { if (fc.fov) { camera.fov = fc.fov; camera.updateProjectionMatrix(); } camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     sky.update(camera.position); const now = performance.now() / 1000 % 3600; terrain.update(now); grass.update(player.pos, now); trees.time.value = now;
     if (title.on || window.toolkit?.freeCam) { spot.x = camera.position.x; spot.z = camera.position.z; } else { spot.x = player.pos.x; spot.z = player.pos.z; }
-    camera.updateMatrixWorld(); crowd.update(dt, camera, spot, !title.on && !race.on); mascots.update(spot, crowd.talking); talk.update(); bits.update(camera.position, player, now, !title.on);
-    shadow.update(renderer, scene, camera, hide, trees); mirrors.update(camera, [grass.mesh, bits.group]); trees.update(camera.position); if (!title.on) { if (!race.on) name(performance.now()); map.draw(); }
-    const st = player.state; post.render(scene, camera, title.on ? 0 : race.riding ? race.rush : !st.paused && st.sprint && st.moving ? 1 : 0, dt, race.riding && race.me);
+    camera.updateMatrixWorld(); late.update(dt, !title.on); crowd.update(dt, camera, spot, !title.on && !race.on); mascots.update(spot, crowd.talking); talk.update(); bits.update(camera.position, player, now, !title.on);
+    shadow.update(renderer, scene, camera, hide, trees); mirrors.update(camera, [grass.mesh, bits.group]); trees.update(camera.position); if (!title.on) { if (!race.on && !late.on) name(performance.now()); else if (late.on && bannerOff && performance.now() > bannerOff) { bannerOff = 0; $('banner').classList.remove('on'); } map.draw(late.on && late.T >= 0 ? late.target : null); }
+    const st = player.state; post.u.uKeep.value = st.fly ? 1.35 : .75; post.render(scene, camera, title.on ? 0 : race.riding ? race.rush : st.fly ? Math.min(1.7, st.fly.v.length() / 16) : !st.paused && st.sprint && st.moving ? 1 : 0, dt, race.riding && race.me);
   };
   // If the computer cannot keep up, step down: a little sharpness, then the costliest effects, one at a time. If none of it helps,
   // the browser itself is holding the frame rate down (battery saver, say), so put everything back.
-  const soft0 = U.uSoft.value, q0 = post.quality, steps0 = post.u.uSteps.value; let late = 0, count = 0, stage = 0, before = 0, sum = 0;
+  const soft0 = U.uSoft.value, q0 = post.quality, steps0 = post.u.uSteps.value; let laggy = 0, count = 0, stage = 0, before = 0, sum = 0;
   const STEPS = [() => { sharp = .75; resize(); }, () => { post.quality = Math.min(q0, 1); post.u.uSteps.value = 6; U.uSoft.value = 0; }, () => { mirrors.enabled = false; }, () => { post.quality = 0; sharp = .6; resize(); }];
   const relax = ms => { if (document.hidden || ms > 400 || materials.progress < 1) return; // drawing the textures is passing work, not a slow computer
-    count++; sum += ms; if (ms > 22) late++; if (count < 180 && sum < 4000) return;
-    const mean = sum / count, share = late / count; count = late = sum = 0; if (stage < 0 || !stage++) return; // the first few seconds are loading
+    count++; sum += ms; if (ms > 22) laggy++; if (count < 180 && sum < 4000) return;
+    const mean = sum / count, share = laggy / count; count = laggy = sum = 0; if (stage < 0 || !stage++) return; // the first few seconds are loading
     if (share < .3) { stage = Math.max(1, stage - 1); return; } if (!before) before = mean;
     if (stage - 2 < STEPS.length) STEPS[stage - 2](); else { if (mean > before * .9) { sharp = 1; resize(); post.quality = q0; post.u.uSteps.value = steps0; U.uSoft.value = soft0; mirrors.enabled = true; } stage = -1; } };
   const info = { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, mascots, talk, race, passport, post, mirrors, materials, U }); console.info('built', info);
+  installDebug({ renderer, frame, player, heightAt, info }); Object.assign(window.toolkit, { title, map, places, crowd, mascots, talk, race, late, passport, post, mirrors, materials, U }); console.info('built', info);
   let last = performance.now(); renderer.setAnimationLoop(t => { frame(Math.min(.1, Math.max(0, t - last) / 1000)); relax(t - last); last = t; });
   clearTimeout(slow); bar(1, ''); title.ready(); if (new URLSearchParams(location.search).has('play')) title.start(); // ?play skips the title while testing
 }

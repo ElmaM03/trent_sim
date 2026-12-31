@@ -10,8 +10,8 @@ export function createPost(renderer, small) {
   const main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const half = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), fx = half(), fy = half();
   const u = { uDepth: { value: main.depthTexture }, uColor: { value: main.texture }, uFx: { value: fx.texture }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uProj: { value: 1 },
-    uBlur: { value: 0 }, uAO: { value: 1 }, uSteps: { value: small ? 7 : 10 }, uShaft: { value: 1.6 }, uGrade: { value: 1 }, uBoat: { value: new THREE.Vector4(1e6, 0, 0, 1) }, uBoatY: { value: 0 }, uCap: { value: .045 }, uMan: U.uMan, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uShadow: U.uShadow, uShadowM: U.uShadowM, uShadowC: U.uShadowC };
-  const WORLD = /* glsl */`varying vec2 vUv; uniform sampler2D uDepth, uColor, uFx; uniform mat4 uInv, uPrev; uniform vec3 uEye, uMan, uSunDir, uSunColor; uniform vec2 uPx; uniform float uProj, uBlur, uAO, uShaft, uGrade, uBoatY, uCap; uniform vec4 uBoat; uniform int uSteps;
+    uBlur: { value: 0 }, uAO: { value: 1 }, uSteps: { value: small ? 7 : 10 }, uShaft: { value: 1.6 }, uGrade: { value: 1 }, uBoat: { value: new THREE.Vector4(1e6, 0, 0, 1) }, uBoatY: { value: 0 }, uCap: { value: .045 }, uKeep: { value: .75 }, uMan: U.uMan, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uShadow: U.uShadow, uShadowM: U.uShadowM, uShadowC: U.uShadowC };
+  const WORLD = /* glsl */`varying vec2 vUv; uniform sampler2D uDepth, uColor, uFx; uniform mat4 uInv, uPrev; uniform vec3 uEye, uMan, uSunDir, uSunColor; uniform vec2 uPx; uniform float uProj, uBlur, uAO, uShaft, uGrade, uBoatY, uCap, uKeep; uniform vec4 uBoat; uniform int uSteps;
     vec3 world(vec2 uv) { vec4 p = uInv * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }`;
   const mat = f => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: VERT, fragmentShader: WORLD + f });
   const shade = mat(/* glsl */`uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform vec4 uShadowC;
@@ -31,7 +31,7 @@ export function createPost(renderer, small) {
   const soft = mat(/* glsl */`void main() { vec4 c = texture2D(uFx, vUv); vec2 s = vec2(0.0); float w = 0.0; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec4 t = texture2D(uFx, vUv + (vec2(x, y) + 0.5) * uPx); float k = 1.0 / (1.0 + 40.0 * abs(t.b - c.b) / c.b); s += t.rg * k; w += k; } gl_FragColor = vec4(s / w, c.b, 1.0); }`);
   const out = mat(/* glsl */`
     bool walker(vec3 p) { // you, or your boat, rower and oars: what moves along with the camera
-      if (length(p.xz - uMan.xz) < 0.75 && p.y > uMan.y - 0.05 && p.y < uMan.y + 2.0) return true;
+      if (length(p.xz - uMan.xz) < uKeep && p.y > uMan.y - 0.05 && p.y < uMan.y + 2.0) return true;
       vec2 d = p.xz - uBoat.xy; if (dot(d, d) > 24.0) return false; float a = abs(dot(d, uBoat.zw)), o = abs(d.x * uBoat.w - d.y * uBoat.z), y = p.y - uBoatY; return y > 0.08 && y < 2.0 && a < 4.4 && o < (a < 2.6 ? 3.1 : 0.5);
     }
     vec3 grade(vec3 c) { // autumn noon: cool, slightly lifted shade; warm light; richer colour; a soft shoulder and a faint vignette

@@ -30,7 +30,8 @@ function person() {
 }
 const material = () => new THREE.ShaderMaterial({ uniforms: { ...U },
   vertexShader: /* glsl */`
-    attribute vec3 aId, iC0, iC1, iC2, iC3, iC4; attribute vec4 iA, iB, iV; varying vec3 vCol, vN, vWorld; varying float vSkin;
+    attribute vec3 aId, iC0, iC1, iC2, iC3, iC4; attribute vec4 iA, iB, iV, iD; varying vec3 vCol, vN, vWorld; varying float vSkin;
+    // iD: lean back, punch, flying, roll.
     // iA: x, y, z, turn. iB: step phase, step size, pose, size. iV: hair, extras (1 toque, 2 glasses, 4 bag), head turn, clock
     void rx(inout vec3 p, inout vec3 n, vec2 c, float a) { float s = sin(a), k = cos(a); p.yz = c + mat2(k, s, -s, k) * (p.yz - c); n.yz = mat2(k, s, -s, k) * n.yz; }
     void rz(inout vec3 p, inout vec3 n, vec2 c, float a) { float s = sin(a), k = cos(a); p.xy = c + mat2(k, s, -s, k) * (p.xy - c); n.xy = mat2(k, s, -s, k) * n.xy; }
@@ -42,16 +43,19 @@ const material = () => new THREE.ShaderMaterial({ uniforms: { ...U },
       vSkin = slot < 0.5 ? 1.0 : 0.0; vCol = slot < 0.5 ? iC0 : slot < 1.5 ? iC1 : slot < 2.5 ? iC2 : slot < 3.5 ? iC3 : slot < 4.5 ? iC4 : slot < 5.5 ? vec3(0.03, 0.025, 0.02) : vec3(0.80, 0.74, 0.62);
       float t = iV.w, w = iB.y, side = mod(part, 2.0) > 0.5 ? -1.0 : 1.0, s = sin(iB.x * 6.2832) * w, sway = sin(t * 0.9) * (1.0 - min(1.0, w * 3.0));
       if (part > 0.5 && part < 4.5) { // legs: shins fold at the knee as they come forward
-        float th = side * s * 0.62, kn = w * 0.95 * max(0.0, sin(iB.x * 6.2832 * 1.0 + (side > 0.0 ? 1.1 : 4.24)));
+        float th = mix(side * s * 0.62, side * 0.10 - 0.08, iD.z), kn = (1.0 - iD.z) * w * 0.95 * max(0.0, sin(iB.x * 6.2832 * 1.0 + (side > 0.0 ? 1.1 : 4.24)));
         if (part > 2.5) rx(p, n, vec2(0.43, 0.0), -kn); rx(p, n, vec2(0.80, 0.0), th);
       } else if (part > 4.5 && part < 8.5) {
         float up = -side * s * 0.55, el = 0.18 + 0.5 * w, out2 = 0.10; bool right = side > 0.0;
         if (pose > 0.5 && pose < 1.5 && right) { up = 0.55; el = 1.45; out2 = 0.02; }
         if (pose > 1.5 && pose < 2.5) { up = 0.50; el = 1.10; out2 = right ? 0.02 : -0.12; }
         if (pose > 2.5 && right) { float hi = smoothstep(0.2, 0.6, sin(t * 0.55)); up = mix(up, 0.35, hi); el = mix(el, 0.5, hi); out2 = mix(out2, 2.35 + 0.25 * sin(t * 7.0), hi); }
+        if (right) { up = mix(up, 1.55, iD.y); el = mix(el, 0.05, iD.y); out2 = mix(out2, -0.15, iD.y); }
+        up = mix(up, right ? 3.0 : -0.25, iD.z); el = mix(el, 0.05, iD.z);
         if (part > 6.5) rx(p, n, vec2(1.07, 0.0), el); rx(p, n, vec2(1.32, 0.0), up); rz(p, n, vec2(side * 0.19, 1.32), side * out2);
       } else if (part > 8.5) { p.y -= 1.45; ry(p, n, iV.z); p.y += 1.45; rx(p, n, vec2(1.45, 0.0), (pose > 0.5 && pose < 2.5 ? -0.30 : 0.0) * step(abs(iV.z), 0.01) + 0.03 * sin(t * 1.3)); }
       if (part < 0.5 || part > 4.5) { p.y += sin(t * 1.7) * 0.004 - abs(s) * 0.03; p.x += sway * 0.012 * p.y; rx(p, n, vec2(0.82, 0.0), -0.06 * w); }
+      rx(p, n, vec2(0.95, 0.0), -1.25 * iD.z); rz(p, n, vec2(0.0, 0.95), iD.w); rx(p, n, vec2(0.0), iD.x);
       p *= iB.w; ry(p, n, iA.w); vWorld = p + iA.xyz; vN = n; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }`,
   fragmentShader: /* glsl */`${LIGHT}${FOG} varying vec3 vCol, vN, vWorld; varying float vSkin;
@@ -62,7 +66,7 @@ const material = () => new THREE.ShaderMaterial({ uniforms: { ...U },
       #include <colorspace_fragment>
     }` });
 
-export function createCrowd({ data, player, heightAt, small, guests = [] }) {
+export function createCrowd({ data, player, heightAt, small, guests = [], runners = 26 }) {
   const r = rng(2024), pick = a => a[Math.floor(r() * a.length)], WALKERS = small ? 12 : 30, all = [], T = Math.PI / 180;
   const make = (o, k = {}) => { const hair = k.hair ?? 1 + Math.floor(r() * 3.4), hat = k.hat ?? (r() < .3 ? 1 : 0), o2 = { x: 0, y: 0, z: 0, yaw: 0, want: 0, phase: r(), step: 0, pose: 0, size: .93 + r() * .12, hair, extra: (hair === 4 ? 0 : hat) + 2 * (k.glasses ?? (r() < .22 ? 1 : 0)) + 4 * (r() < .6 ? 1 : 0), head: 0, clock: r() * 60,
     cols: [SKIN[k.skin ?? Math.floor(r() * SKIN.length)], k.top ?? pick(TOPS), pick(LEGS), pick(HAIR), pick(BAGS)].map(c => new THREE.Color(c)), ...o }; all.push(o2); return o2; };
@@ -90,28 +94,31 @@ export function createCrowd({ data, player, heightAt, small, guests = [] }) {
     if (go && (!player.clear(x, z, y) || Math.abs(y - w.y) > 1.3)) { if (++w.turned > 3) { w.off = true; return; } w.dir *= -1; return; }
     if (go) { w.phase = (w.phase + go * dt / 1.45) % 1; w.x = x; w.z = z; } w.y += (y - w.y) * Math.min(1, dt * 12);
   }
+  // ---- other players and the computer runners of Late for Class: late.js moves these
+  const extra = Array.from({ length: runners }, () => make({ runner: true, off: true, speed: 0, lean: 0, punch: 0, fly: 0, roll: 0 }));
+  const dress = (p, u) => { const q = rng(u), any = a => a[Math.floor(q() * a.length)]; p.hair = 1 + Math.floor(q() * 3.4); p.extra = (p.hair === 4 ? 0 : q() < .4 ? 1 : 0) + (q() < .2 ? 2 : 0) + 4; p.size = .95 + q() * .08; [any(SKIN), any(TOPS), any(LEGS), any(HAIR), any(BAGS)].forEach((c, i) => p.cols[i].set(c)); }; // the same person looks the same on every screen
   all.push(...guests); // the mascots: they turn, look and talk like anyone else here, but mascots.js draws them
   const turn = a => Math.atan2(Math.sin(a), Math.cos(a)); let near = [], seeded = false;
 
   // ---- drawing
   const g = new THREE.InstancedBufferGeometry(), src = person(), max = all.length, A = {}; for (const k of ['position', 'normal', 'aId']) g.setAttribute(k, src.attributes[k]);
-  for (const [k, n] of [['iA', 4], ['iB', 4], ['iV', 4], ['iC0', 3], ['iC1', 3], ['iC2', 3], ['iC3', 3], ['iC4', 3]]) { A[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, A[k]); }
+  for (const [k, n] of [['iA', 4], ['iB', 4], ['iV', 4], ['iD', 4], ['iC0', 3], ['iC1', 3], ['iC2', 3], ['iC3', 3], ['iC4', 3]]) { A[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, A[k]); }
   const mesh = new THREE.Mesh(g, material()); mesh.frustumCulled = false; g.instanceCount = 0;
 
-  const api = { mesh, all, walkers, talking: null, near: null, count: 0,
+  const api = { mesh, all, walkers, runners: extra, dress, talking: null, near: null, count: 0,
     hello: w => { w.said = HELLOS[Math.floor(Math.random() * HELLOS.length)]; return w.said; },
     update(dt, cam, focus, live) {
       dt = Math.min(dt, .05); cam.getWorldDirection(f); near = all.filter(p => !p.off && Math.hypot(p.x - focus.x, p.z - focus.z) < 60);
       for (const w of walkers) { const d = w.off ? 1e9 : Math.hypot(w.x - focus.x, w.z - focus.z); if (d > 118) place(w, focus, !seeded); }
       seeded = true; api.near = null; let best = 2.6; player.people.length = 0;
-      for (const p of all) { if (p.off) continue; p.clock += dt; p.vel = 0; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), level = Math.abs(player.pos.y - p.y) < 1.8;
+      for (const p of all) { if (p.off) continue; p.clock += dt; if (p.runner) { if (live && Math.abs(player.pos.y - p.y) < 1.8 && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 3 && !p.fly) player.people.push(p); continue; } p.vel = 0; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), level = Math.abs(player.pos.y - p.y) < 1.8;
         if (api.talking === p) { p.want = Math.atan2(-dx, -dz); p.head = .10 * Math.sin(p.clock * 2.3); p.pose = 0; } else if (p.walker) walk(p, dt, live ? player.pos : FAR);
         else { p.pose = p.base; const a = turn(Math.atan2(-dx, -dz) - p.yaw), see = live && d < 5 && level; p.want = see && d < 3.4 ? Math.atan2(-dx, -dz) : p.home; const h = see && Math.abs(a) < 1.9 ? Math.max(-1.1, Math.min(1.1, a)) : 0; p.head += (h - p.head) * Math.min(1, dt * 5); if (see && d < 3.4 && p.base !== 3) p.pose = 0; }
         p.yaw += turn(p.want - p.yaw) * Math.min(1, dt * 6); p.step += ((p.vel ? .75 : 0) - p.step) * Math.min(1, dt * 8);
         if (live && level && d < 3) player.people.push(p); if (live && level && d < best) { best = d; api.near = p; } }
       let n = 0; const men = []; for (const p of all) { if (p.off) continue; const d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); if (d > 170 || (d < 1.9 && Math.abs(p.y + 1.2 - cam.position.y) < 1.8)) continue; // out of sight, or right against the camera
          if (d < 48) men.push([d, p]); if (p.guest) continue;
-        A.iA.setXYZW(n, p.x, p.y, p.z, p.yaw); A.iB.setXYZW(n, p.phase, p.step, p.pose, p.size); A.iV.setXYZW(n, p.hair, p.extra, p.head, p.clock); p.cols.forEach((c, i) => A[`iC${i}`].setXYZ(n, c.r, c.g, c.b)); n++; }
+        A.iA.setXYZW(n, p.x, p.y, p.z, p.yaw); A.iB.setXYZW(n, p.phase, p.step, p.pose, p.size); A.iV.setXYZW(n, p.hair, p.extra, p.head, p.clock); if (p.runner) A.iD.setXYZW(n, p.lean, p.punch, p.fly, p.roll); else A.iD.setXYZW(n, 0, 0, 0, 0); p.cols.forEach((c, i) => A[`iC${i}`].setXYZ(n, c.r, c.g, c.b)); n++; }
       g.instanceCount = api.count = n; for (const k in A) A[k].needsUpdate = true; men.sort((a, b) => a[0] - b[0]); const m = Math.min(small ? 4 : 8, men.length); U.uMenN.value = m; for (let i = 0; i < m; i++) U.uMen.value[i].set(men[i][1].x, men[i][1].y, men[i][1].z);
     } };
   return api;

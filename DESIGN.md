@@ -301,3 +301,13 @@ Every building and area on the list was compared with Google Street View from th
 - **Sunbeams:** strongest where light breaks through shade, a thin veil over open ground, so the sky stays blue. `uShaft` sets the strength.
 - **Colour grading** (`grade()` in `post.js`): warmer light, cooler shade, richer muted colours, soft contrast, faint vignette. `uGrade` 0 turns it off. Skipped, like all of `post.js`, at quality 0.
 - **Cost:** old and new `post.js` alternated in the same scene, on mains power: within 0.3 ms per frame at 2000 x 1250 and at phone size.
+
+## Late for Class
+
+- **Where:** Remy (invented) stands mid-bridge on the left as you walk toward Bata. Talking to them opens a game; everyone else on campus gets an invitation (Y / N or tap). Joining teleports you to the brick plaza between Bata and Champlain.
+- **Course of a game** (`src/campus.js`, `src/late.js`): 20 s wait, building named, 5 s countdown with everyone held still, then race by any path. Finish is within 6 m of the walls or 4 m of the door. 15 buildings, 200 to 620 m on foot, all checked reachable. No map teleporting or flying during a race. Ends after 180 s, or 60 s after the first arrival.
+- **Computer runners** fill up to four. They follow a real walking route (`src/nav.js`) at about 6.3 to 7.8 m/s.
+- **Punch:** E or R, or the Punch button. Reach 2.2 m, in front only. 0.3 s stun with recoil and stars, then 1.2 s when you cannot be hit again.
+- **Reward:** the winner gets 60 s of flight, counted only in the air. 16 m/s, 34 with Shift, ceiling about 110 m. You can land on roofs.
+- **Network:** visitors connect browser to browser through PeerJS as soon as they start walking, 24 to a campus. One visitor's browser relays; if it leaves, another takes over and the game carries on. Names come from fixed lists, nothing is typed. Peers can technically see each other's network address. With no connection the game runs with computer runners.
+- **Cost:** no measurable change per frame against the version before it (5.6 to 6.8 ms at 2000 x 1250).

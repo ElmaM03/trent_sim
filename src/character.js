@@ -24,10 +24,12 @@ export function createCharacter() {
   let amp = 0, air = 0, t = 0;
   // give the scarf and toque another colour
   const cols = body.geometry.attributes.color, from = new THREE.Color(C.toque), marks = []; for (let i = 0; i < cols.count; i++) if (Math.abs(cols.getX(i) - from.r) + Math.abs(cols.getY(i) - from.g) + Math.abs(cols.getZ(i) - from.b) < 1e-3) marks.push(i);
-  return { rig, crown(mesh) { if (!body.children.length) body.add(mesh); }, wear(hex) { const c = new THREE.Color(hex); for (const i of marks) cols.setXYZ(i, c.r, c.g, c.b); cols.needsUpdate = true; }, pose(phase, speed, run, up, dt) {
+  return { rig, crown(mesh) { if (!body.children.length) body.add(mesh); }, wear(hex) { const c = new THREE.Color(hex); for (const i of marks) cols.setXYZ(i, c.r, c.g, c.b); cols.needsUpdate = true; }, pose(phase, speed, run, up, dt, punch = 0, fly = 0) {
     t += dt; amp += (speed * (run ? .95 : .55) - amp) * Math.min(1, dt * 10); air += ((up ? 1 : 0) - air) * Math.min(1, dt * 14);
     const s = Math.sin(phase * Math.PI * 2) * amp, breathe = Math.sin(t * 1.8) * .006 * (1 - Math.min(1, amp * 2));
     legs.forEach((l, i) => { l.rotation.x = (i ? s : -s) * (1 - air) + air * (i ? .7 : -.35); }); arms.forEach((a, i) => { a.rotation.x = (i ? -s : s) * .9 * (1 - air) - air * .9; });
     const bob = -Math.abs(s) * .07 * (1 - air); body.position.y = bob + breathe; body.rotation.x = -amp * (run ? .14 : .05); legs.forEach(l => { l.position.y = .8 + bob; }); arms.forEach(a => { a.position.y = 1.33 + bob + breathe; });
+    if (punch > 0) arms[1].rotation.x += (1.6 - arms[1].rotation.x) * punch; arms[1].position.z = -.12 * punch; // a straight right
+    if (fly > 0) { const to = (o, v) => { o.rotation.x += (v - o.rotation.x) * fly; }; to(arms[1], 3.0); to(arms[0], -.25); to(legs[0], -.16); to(legs[1], .04); to(body, 0); }
   } };
 }

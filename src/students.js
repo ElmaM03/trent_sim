@@ -7,6 +7,10 @@ export const STUDENTS = [
     ['Race other people', 'Brave. Anyone who is online, or somebody you know?', [['Anyone online', '@online'], ['A friend, by link', '@invite']]],
     ['How do I row?', 'It is all rhythm. Press Space, or the Row button, each time the marker reaches the green. The green moves after every stroke, so keep watching. Steer with A and D, or your left thumb.', [['What if I rush?', 'You catch a crab. The blade gets stuck and the boat stops dead. Slow is smooth, smooth is fast.'], ['Got it.', 'Then come and get a boat.']]],
     ['Maybe later.', 'The river is not going anywhere. Well, it is. But it keeps coming.']] },
+  { name: 'Remy', at: [-9.56, 9.67], face: 334, pose: 'wave', look: { top: '#a9492c', hair: 1, hat: 0, glasses: 1, skin: 1 }, hi: 'Is that the time? We are late! Everybody is late! Want to race to class?', talk: [
+    ['Yes, start a race!', '@class'],
+    ['How does it work?', 'I call everyone on campus and we meet by Bata. After 20 seconds I tell you which building class is in. Get there first, any way you like.', [['Any rules?', 'Press E to give someone a shove of a punch. It only stuns them for a moment. And the winner gets to fly. Do not ask me how.'], ['Start a race!', '@class']]],
+    ['I have no class today.', 'Lucky. Then why are you running?']] },
   { name: 'Maya', at: [2, 3.6], face: 60, pose: 'wave', look: { top: '#b8452f', hair: 2, hat: 0 }, hi: 'Hey! Best view on campus, right here. I stop on this bridge every single morning.', talk: [
     ['What bridge is this?', 'Faryon Bridge. It ties the two banks together, so everybody crosses it sooner or later.', [['Which side is which?', 'Bata Library and Champlain are on the West Bank. Otonabee, Gzowski and the science buildings are on the East Bank.'], ['Thanks!', 'Any time. Mind the wind!']]],
     ['Where should I go first?', 'Bata Library. Walk straight across the bridge and it will be right in front of you.'],

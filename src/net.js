@@ -4,7 +4,7 @@
 const LIB = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', ROOM = 'trentsim-row1-', ROOMS = 6, SEATS = 4, WAIT = 8;
 export const CREW = ['Heron', 'Otter', 'Loon', 'Beaver', 'Osprey', 'Muskrat', 'Kingfisher', 'Turtle', 'Mink', 'Pike', 'Swallow', 'Heron II'];
 let lib = null;
-const load = () => lib ||= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('offline')); }; document.head.append(s); });
+export const load = () => lib ||= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('offline')); }; document.head.append(s); });
 const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, seat = v => Number.isInteger(v) && v >= 0 && v < SEATS, name = v => Number.isInteger(v) && v >= 0 && v < CREW.length;
 const state = m => num(m.x, -2000, 2000) && num(m.z, -2000, 2000) && num(m.h, -100, 100) && num(m.v, 0, 12) && num(m.n, 0, 9999);
 
