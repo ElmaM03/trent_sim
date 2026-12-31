@@ -272,9 +272,23 @@ Every building and area on the list was compared with Google Street View from th
 - **Ground under floors:** `makeHeightField` presses the 4 m ground grid down (65 cm at most per step) where it broke up through a plaza laid over it. Steps and floors mostly set into a slope are left alone.
 
 ## Rowing race and passport (December 31, 2026)
-- **Start:** talk to Wren (invented) by the Rowing Club's launching dock at (-164, 592). A red flag marks the spot on both maps.
+- **Start:** talk to Wren (invented) by the Rowing Club's launching dock at (-164, 592). Crossed oars mark the spot on both maps, and you can click them to go there.
 - **Course** (`race.js`): 500 m down the middle of the river, from just downstream of the club to 55 m short of the origin, before Faryon Bridge. The river's line comes from the map; lanes, buoys and flags are made up.
-- **Rowing:** press again as the marker reaches the green. Perfect is within 0.13 s, good within 0.3 s, too soon nearly stops the boat, so mashing loses. The boat follows three quarters of each bend by itself.
+- **Rowing:** Space only (the Row button or right half of the screen on phones). Press as the marker reaches the green, which jumps to a new spot after every stroke, at the user's request. Thrust does not depend on where it lands, so luck does not decide a race. Perfect is within 0.13 s, good within 0.3 s, too soon nearly stops the boat, so mashing loses. The boat follows three quarters of each bend by itself.
 - **Balance** (simulated rowers): near-perfect about 1:25, average about 1:38. Crews: learn-to-row about 1:57, club about 1:40, varsity about 1:28. Change `LEVEL` to tune.
 - **Online** (`net.js`): browsers connect directly (WebRTC). The free PeerJS cloud service introduces them; its library loads from unpkg only when someone picks online play. Nothing else is stored or sent. Up to 4 boats, first in hosts, club crew fills empty lanes. Six public rooms, or a private one by link (`?row=code`). Names come from a fixed list, so nobody can type anything to strangers. Messages are checked before use. Racers can technically see each other's network address, which is normal for direct connections. If the host quits, the others finish without each other.
-- **Passport** (`passport.js`): 33 stamps, one per named place plus four deeds. All 29 places earn a golden toque and scarf. Stamps and the best time live in the browser's own storage.
+- **Passport** (`passport.js`): one stamp per named place, four deeds, and the mascots below. All 29 places earn a golden toque and scarf. Stamps and the best time live in the browser's own storage.
+
+## Mascot hunt (December 31, 2026)
+- **Asked for:** six college mascots hiding on campus, hints from the people you meet, something fun to say when found, and Finn the Fox as an unannounced extra.
+- **Who and where** (`mascots.js`, `MASCOTS`): Ottie under the Bata end of Faryon Bridge, BAMM in the woods south of Gzowski, Dr. Toad by the Environmental Sciences glasshouse, the Happy Box behind the Archaeology Centre, Tucker in the raised garden by Alumni House, Pax on the top row of the grandstand, Finn behind the Power House. All spots are invented and reachable on foot.
+- **Looks:** original low-poly shapes after photos on Trent's college pages. No crests, logos or imported images. Dr. Toad's cap and Tucker's acorn are additions.
+- **Hints:** each named student knows one mascot (`HINTS`), with a clearer second answer (`CLEAR`). Once theirs is found, and for passers-by, it is a random one still hiding (`VAGUE`). Nobody ever mentions Finn.
+- **Lines** are written for the game, not quotes. A few use facts from the college pages (majors, BAMM's arrival in 2004).
+- **Passport:** six more stamps, 39 in all. All six earn Pax's crown. Finn is not counted and only gets a card once found.
+- They are guests in `crowd.js`, so turning, talking and bumping work as for students; `mascots.js` draws them, and only within 150 m (90 m on phones).
+
+## Map travel and key labels (December 31, 2026)
+- **Asked for:** [P] beside Passport and [M] beside the map on laptops, and clicking a building on the map to go there.
+- Every named place has a `go` spot and a `look` direction in `places.js`, picked from ground that can be walked to from the bridge, then checked by eye. Grey unnamed buildings are not clickable.
+- Arriving counts as a visit, so the passport stamps it if the spot is within the place's usual 12 m.

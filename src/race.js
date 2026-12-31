@@ -1,5 +1,5 @@
 // race.js: the 500 m rowing race on the Otonabee, from upstream of the Rowing Club to just before Faryon Bridge.
-// You row by timing: press again just as the blades come back. In time is fast, too soon catches a crab, too late loses the run.
+// You row by timing: press again as the marker reaches the green, which jumps to a new spot on the bar after every stroke. In time is fast, too soon catches a crab, too late loses the run.
 // Solo rivals and empty online lanes are rowed by a formula of the race clock alone, so every browser sees them in the same place.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,7 +14,8 @@ const LOOKS = [ // lane colours; yours is always the yellow sweater
   { hull: '#efe9da', trim: '#a9492c', top: '#a9492c', hat: '#7d2f2f', blade: '#a9492c', skin: '#b97f57' }, { hull: '#efe9da', trim: '#3d5a80', top: '#3d5a80', hat: '#2e3f5c', blade: '#3d5a80', skin: '#8d5a3b', hair: '#1d1a1c' },
   { hull: '#efe9da', trim: '#6f5a8c', top: '#7a4b8c', hat: '#54386b', blade: '#7a4b8c', skin: '#f0c6a4', hair: '#8c3f22' }, { hull: '#efe9da', trim: '#46708a', top: '#4b8a8c', hat: '#2f5f68', blade: '#4b8a8c', skin: '#6f4630', hair: '#2b211c' }];
 const MINE = { hull: '#f6f1e2', trim: '#2f6b4a', top: '#d9a441', hat: '#2f6b4a', blade: '#2f6b4a' };
-const PERFECT = .13, GOOD = .3, clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+const PERFECT = .13, GOOD = .3, BAR = 2.9, BEAT = 1.9, // seconds: the two greens either side of dead on, the whole bar, and the average stroke
+   clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 function course(isWater) { // the middle of the river, smoothed, measured back from the finish
   let mid = []; for (let z = END - 60; z <= 640; z += 8) { let best = null, s = null; for (let x = -420; x <= 100; x += 2) { const w = isWater(x, z); if (w && s === null) s = x; if (s !== null && (!w || x === 100)) { if (!best || x - s > best[1] - best[0]) best = [s, x]; s = null; } } mid.push([best ? (best[0] + best[1]) / 2 : mid.at(-1)[0], z]); }
@@ -55,7 +56,7 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
   const pace = (b, t) => t <= 0 ? 0 : b.V * (t - 2.4 * (1 - Math.exp(-t / 2.4))) + 2.2 * Math.sin(t * .17 + b.w) * Math.min(1, t / 12);
   const crewTime = b => { let a = 40, z = 400; for (let i = 0; i < 40; i++) { const m = (a + z) / 2; if (pace(b, m) < LEN) a = m; else z = m; } return z; };
   function setup(list, mine) {
-    clear(); const r = rng(seed); boats = list.map((o, i) => { const b = createBoat(i === mine ? MINE : LOOKS[i]), p = path.at(0, LANES[i]); group.add(b.group); return { ...o, i, model: b, me: i === mine, x: p.x, z: p.z, h: p.h, y: heightAt(p.x, p.z), v: 0, s: 0, n: 0, p: 1, since: 9, rate: 1.9, time: null, V: LEVEL[o.level || 'steady'] * (.965 + r() * .06), w: r() * 6.28, wake: 0 }; });
+    clear(); const r = rng(seed); boats = list.map((o, i) => { const b = createBoat(i === mine ? MINE : LOOKS[i]), p = path.at(0, LANES[i]); group.add(b.group); return { ...o, i, model: b, me: i === mine, x: p.x, z: p.z, h: p.h, y: heightAt(p.x, p.z), v: 0, s: 0, n: 0, p: 1, since: 9, rate: BEAT, beat: BEAT, time: null, V: LEVEL[o.level || 'steady'] * (.965 + r() * .06), w: r() * 6.28, wake: 0 }; });
     me = boats[mine]; camH = me.h; T = -4; t0 = performance.now(); streak = best10 = 0; keys.clear(); group.visible = true; player.rig.visible = false; mode = 'race'; body.add('racing'); $('race').hidden = false; $('sheet').hidden = true; $('ask').hidden = true; $('rowSay').textContent = ''; canvas.focus({ preventScroll: true }); follow(1);
   }
   const clear = () => { for (const b of boats) { group.remove(b.model.group); b.model.dispose(); } boats = []; me = null; };
@@ -80,17 +81,18 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
   function stroke() {
     if (mode !== 'race' || T < 0 || me.time !== null || me.since < .35) return; const e = me.since - me.rate; let q;
     if (!me.n) { q = 1; say('Go!', 'good'); } else if (Math.abs(e) <= PERFECT) { streak++; q = 1 + Math.min(.08, streak * .01); say(streak > 2 ? `Perfect ×${streak}` : 'Perfect', 'best'); } else if (Math.abs(e) <= GOOD) { streak = 0; q = .8; say(e < 0 ? 'Good, a touch early' : 'Good, a touch late', 'good'); } else if (e < 0) { streak = 0; q = .1; me.v *= .93; say('Too soon!', 'bad'); } else { streak = 0; q = .66; say(me.since > 4 ? 'Keep it going' : 'Late', 'bad'); }
-    best10 = Math.max(best10, streak); if (streak >= 10) onStamp('perfect'); me.since = 0; me.p = 0; me.n++; me.q = q; me.rate = 1.9 - Math.min(.25, streak * .025);
+    best10 = Math.max(best10, streak); if (streak >= 10) onStamp('perfect'); me.since = 0; me.p = 0; me.n++; me.q = q; me.beat = BEAT - Math.min(.25, streak * .025);
+    const was = me.rate; do me.rate = me.beat * (.66 + Math.random() * .64); while (Math.abs(me.rate - was) < .35); // the green never lands where it just was
   }
   const quit = () => { if (mode === 'race' || mode === 'done' || mode === 'lobby') leave(); };
-  addEventListener('keydown', e => { if (mode === 'off' || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') { e.preventDefault(); quit(); return; } if (mode !== 'race') return; keys.add(e.code); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) stroke(); } });
+  addEventListener('keydown', e => { if (mode === 'off' || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') { e.preventDefault(); quit(); return; } if (mode !== 'race') return; keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) stroke(); } });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   $('row').addEventListener('pointerdown', e => { e.preventDefault(); stroke(); }); $('quit').addEventListener('click', quit);
-  canvas.addEventListener('pointerdown', e => { if (mode === 'race' && (e.pointerType === 'mouse' || e.clientX > innerWidth / 2)) stroke(); });
+  canvas.addEventListener('pointerdown', e => { if (mode === 'race' && e.pointerType !== 'mouse' && e.clientX > innerWidth / 2) stroke(); });
 
   function mine(b, dt) {
     b.since += dt; b.p = Math.min(1, b.since / b.rate); const L = keys.has('KeyA') || keys.has('ArrowLeft'), R = keys.has('KeyD') || keys.has('ArrowRight'), st = Math.max(-1, Math.min(1, (L ? 1 : 0) - (R ? 1 : 0) - player.stick.x));
-    b.steer = (b.steer || 0) + (st - (b.steer || 0)) * Math.min(1, dt * 5); const push = b.n && b.p < DRIVE && b.time === null ? 1.62 * b.q / (b.rate * DRIVE) : 0;
+    b.steer = (b.steer || 0) + (st - (b.steer || 0)) * Math.min(1, dt * 5); const push = b.n && b.p < DRIVE && b.time === null ? 1.62 * b.q / (b.beat * DRIVE) : 0;
     b.v = Math.max(0, b.v + (push - (.0205 + .006 * Math.abs(b.steer)) * b.v * b.v - .03 * b.v - (b.time !== null ? .35 * b.v : 0)) * dt);
     const c = path.at(b.s); b.h += b.steer * .3 * Math.min(1, b.v / 3) * dt; b.h += turn(c.h - b.h) * Math.min(1, dt * .35) + turn(c.h - (b.bend ?? c.h)) * .75; b.bend = c.h; // the boat follows most of each bend by itself; the rest is yours to steer
     let x = b.x - Math.sin(b.h) * b.v * dt, z = b.z - Math.cos(b.h) * b.v * dt;
@@ -112,7 +114,7 @@ export function createRace({ scene, camera, player, canvas, heightAt, isWater, h
   function hud(dt) {
     said -= dt; const e = $('rowSay'); if (T < 0) { const c = T > -3 ? String(Math.ceil(-T)) : 'Get ready'; if (e.textContent !== c) { e.textContent = c; e.className = 'count'; } } else if (e.className === 'count') say('Row!', 'best', 1); else if (said <= 0 && e.textContent) e.textContent = '';
     const ahead = boats.filter(b => b !== me && !b.gone && (me.time !== null ? b.time !== null && b.time < me.time : b.time !== null || b.s > me.s)).length, live = boats.filter(b => !b.gone).length, text = `${nth(ahead + 1)} of ${live}|${Math.max(0, Math.ceil((LEN - me.s) / 5) * 5)} m to go|${clock(Math.max(0, me.time ?? T))}`; if (text !== shown) { shown = text; const [a, b, c] = text.split('|'); $('rowPlace').textContent = a; $('rowLeft').textContent = b; $('rowTime').textContent = c; }
-    const r = me.n ? me.rate : 1.9, z = v => v / (r + .7) * 100, bar = $('stroke'); bar.style.setProperty('--at', Math.min(100, me.n ? z(me.since) : z(r)) + '%'); bar.style.setProperty('--g0', z(r - GOOD) + '%'); bar.style.setProperty('--g1', z(2 * GOOD) + '%'); bar.style.setProperty('--b0', z(r - PERFECT) + '%'); bar.style.setProperty('--b1', z(2 * PERFECT) + '%');
+    const r = me.rate, z = v => v / BAR * 100, bar = $('stroke'); bar.style.setProperty('--at', Math.min(100, me.n ? z(me.since) : z(r)) + '%'); bar.style.setProperty('--g0', z(r - GOOD) + '%'); bar.style.setProperty('--g1', z(2 * GOOD) + '%'); bar.style.setProperty('--b0', z(r - PERFECT) + '%'); bar.style.setProperty('--b1', z(2 * PERFECT) + '%');
   }
   function update(dt) {
     if (mode === 'lobby' && !group.visible || !me) return; if (real) T = (performance.now() - t0) / 1000 - 4; else T += dt; rings.time.value += dt;

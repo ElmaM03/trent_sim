@@ -62,7 +62,7 @@ const material = () => new THREE.ShaderMaterial({ uniforms: { ...U },
       #include <colorspace_fragment>
     }` });
 
-export function createCrowd({ data, player, heightAt, small }) {
+export function createCrowd({ data, player, heightAt, small, guests = [] }) {
   const r = rng(2024), pick = a => a[Math.floor(r() * a.length)], WALKERS = small ? 12 : 30, all = [], T = Math.PI / 180;
   const make = (o, k = {}) => { const hair = k.hair ?? 1 + Math.floor(r() * 3.4), hat = k.hat ?? (r() < .3 ? 1 : 0), o2 = { x: 0, y: 0, z: 0, yaw: 0, want: 0, phase: r(), step: 0, pose: 0, size: .93 + r() * .12, hair, extra: (hair === 4 ? 0 : hat) + 2 * (k.glasses ?? (r() < .22 ? 1 : 0)) + 4 * (r() < .6 ? 1 : 0), head: 0, clock: r() * 60,
     cols: [SKIN[k.skin ?? Math.floor(r() * SKIN.length)], k.top ?? pick(TOPS), pick(LEGS), pick(HAIR), pick(BAGS)].map(c => new THREE.Color(c)), ...o }; all.push(o2); return o2; };
@@ -90,6 +90,7 @@ export function createCrowd({ data, player, heightAt, small }) {
     if (go && (!player.clear(x, z, y) || Math.abs(y - w.y) > 1.3)) { if (++w.turned > 3) { w.off = true; return; } w.dir *= -1; return; }
     if (go) { w.phase = (w.phase + go * dt / 1.45) % 1; w.x = x; w.z = z; } w.y += (y - w.y) * Math.min(1, dt * 12);
   }
+  all.push(...guests); // the mascots: they turn, look and talk like anyone else here, but mascots.js draws them
   const turn = a => Math.atan2(Math.sin(a), Math.cos(a)); let near = [], seeded = false;
 
   // ---- drawing
@@ -109,7 +110,7 @@ export function createCrowd({ data, player, heightAt, small }) {
         p.yaw += turn(p.want - p.yaw) * Math.min(1, dt * 6); p.step += ((p.vel ? .75 : 0) - p.step) * Math.min(1, dt * 8);
         if (live && level && d < 3) player.people.push(p); if (live && level && d < best) { best = d; api.near = p; } }
       let n = 0; const men = []; for (const p of all) { if (p.off) continue; const d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); if (d > 170 || (d < 1.9 && Math.abs(p.y + 1.2 - cam.position.y) < 1.8)) continue; // out of sight, or right against the camera
-         if (d < 48) men.push([d, p]);
+         if (d < 48) men.push([d, p]); if (p.guest) continue;
         A.iA.setXYZW(n, p.x, p.y, p.z, p.yaw); A.iB.setXYZW(n, p.phase, p.step, p.pose, p.size); A.iV.setXYZW(n, p.hair, p.extra, p.head, p.clock); p.cols.forEach((c, i) => A[`iC${i}`].setXYZ(n, c.r, c.g, c.b)); n++; }
       g.instanceCount = api.count = n; for (const k in A) A[k].needsUpdate = true; men.sort((a, b) => a[0] - b[0]); const m = Math.min(small ? 4 : 8, men.length); U.uMenN.value = m; for (let i = 0; i < m; i++) U.uMen.value[i].set(men[i][1].x, men[i][1].y, men[i][1].z);
     } };

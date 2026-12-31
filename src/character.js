@@ -24,7 +24,7 @@ export function createCharacter() {
   let amp = 0, air = 0, t = 0;
   // give the scarf and toque another colour
   const cols = body.geometry.attributes.color, from = new THREE.Color(C.toque), marks = []; for (let i = 0; i < cols.count; i++) if (Math.abs(cols.getX(i) - from.r) + Math.abs(cols.getY(i) - from.g) + Math.abs(cols.getZ(i) - from.b) < 1e-3) marks.push(i);
-  return { rig, wear(hex) { const c = new THREE.Color(hex); for (const i of marks) cols.setXYZ(i, c.r, c.g, c.b); cols.needsUpdate = true; }, pose(phase, speed, run, up, dt) {
+  return { rig, crown(mesh) { if (!body.children.length) body.add(mesh); }, wear(hex) { const c = new THREE.Color(hex); for (const i of marks) cols.setXYZ(i, c.r, c.g, c.b); cols.needsUpdate = true; }, pose(phase, speed, run, up, dt) {
     t += dt; amp += (speed * (run ? .95 : .55) - amp) * Math.min(1, dt * 10); air += ((up ? 1 : 0) - air) * Math.min(1, dt * 14);
     const s = Math.sin(phase * Math.PI * 2) * amp, breathe = Math.sin(t * 1.8) * .006 * (1 - Math.min(1, amp * 2));
     legs.forEach((l, i) => { l.rotation.x = (i ? s : -s) * (1 - air) + air * (i ? .7 : -.35); }); arms.forEach((a, i) => { a.rotation.x = (i ? -s : s) * .9 * (1 - air) - air * .9; });

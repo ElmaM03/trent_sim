@@ -132,7 +132,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   }
 
   return {
-    rig, pos, state: st, update, people, surface, stick, wear: hero.wear,
+    rig, pos, state: st, update, people, surface, stick, wear: hero.wear, crown: hero.crown,
     clear(x, z, y) { // could someone stand here with their feet at y?
       if (wet(x, z, y) || under(x, z, surface(x, z, y))) return false;
       for (const [a, b, r] of trunks.at(x, z)) if (Math.hypot(x - a, z - b) < r + .25) return false;
