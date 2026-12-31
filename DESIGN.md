@@ -276,7 +276,7 @@ Every building and area on the list was compared with Google Street View from th
 - **Course** (`race.js`): 500 m down the middle of the river, from just downstream of the club to 55 m short of the origin, before Faryon Bridge. The river's line comes from the map; lanes, buoys and flags are made up.
 - **Rowing:** Space only (the Row button or right half of the screen on phones). Press as the marker reaches the green, which jumps to a new spot after every stroke, at the user's request. Thrust does not depend on where it lands, so luck does not decide a race. Perfect is within 0.13 s, good within 0.3 s, too soon nearly stops the boat, so mashing loses. The boat follows three quarters of each bend by itself.
 - **Balance** (simulated rowers): near-perfect about 1:25, average about 1:38. Crews: learn-to-row about 1:57, club about 1:40, varsity about 1:28. Change `LEVEL` to tune.
-- **Online** (`net.js`): browsers connect directly (WebRTC). The free PeerJS cloud service introduces them; its library loads from unpkg only when someone picks online play. Nothing else is stored or sent. Up to 4 boats, first in hosts, club crew fills empty lanes. Six public rooms, or a private one by link (`?row=code`). Names come from a fixed list, so nobody can type anything to strangers. Messages are checked before use. Racers can technically see each other's network address, which is normal for direct connections. If the host quits, the others finish without each other.
+- **Online** (`net.js`): through the game's own relay (see Online play). Up to 4 boats, club crew fills empty lanes. Twelve public rooms, or a private one by link (`?row=code`). The first in hands out lanes; if they leave the lobby, the next takes over. Names come from a fixed list.
 - **Passport** (`passport.js`): one stamp per named place, four deeds, and the mascots below. All 29 places earn a golden toque and scarf. Stamps and the best time live in the browser's own storage.
 
 ## Mascot hunt (December 31, 2026)
@@ -309,5 +309,14 @@ Every building and area on the list was compared with Google Street View from th
 - **Computer runners** fill up to four. They follow a real walking route (`src/nav.js`) at about 6.3 to 7.8 m/s.
 - **Punch:** E or R, or the Punch button. Reach 2.2 m, in front only. 0.3 s stun with recoil and stars, then 1.2 s when you cannot be hit again.
 - **Reward:** the winner gets 60 s of flight, counted only in the air. 16 m/s, 34 with Shift, ceiling about 110 m. You can land on roofs.
-- **Network:** visitors connect browser to browser through PeerJS as soon as they start walking, 24 to a campus. One visitor's browser relays; if it leaves, another takes over and the game carries on. Names come from fixed lists, nothing is typed. Peers can technically see each other's network address. With no connection the game runs with computer runners.
+- **Network:** through the relay (see Online play), 24 to a campus. One visitor's browser keeps the game; if it leaves, another takes over. A runner who drops out has 12 s to come back. With no connection the game runs with computer runners.
 - **Cost:** no measurable change per frame against the version before it (5.6 to 6.8 ms at 2000 x 1250).
+
+## Online play
+
+- **Why:** the first version connected players' browsers directly (PeerJS), so a technical player could see others' network addresses. Now everyone talks only to a relay, at the user's request.
+- **Parts:** `server/room.js` (the rules of a room), `server/worker.js` (Cloudflare), `tools/relay.py` (the same rules for playing locally, used by `serve.py`), `src/line.js` (the browser's side). Change `room.js` and `relay.py` together: a scripted conversation through both gave identical output.
+- **What it does:** passes messages, batches positions about 11 times a second, picks a host who has the game on screen, limits message size and rate, refuses other websites. It stores nothing and never tells a player anything about another except a random number.
+- **Who still sees addresses:** Cloudflare, as any web host does, and unpkg, which serves three.js.
+- **Dropouts:** browsers retry after 1, 2, 4 s and so on. A race survives a server restart. A hidden tab leaves after 5 minutes.
+- **Free plan, read December 31, 2026:** 100,000 requests a day, with 20 incoming messages counted as one, and 13,000 GB-s a day of open rooms. That is roughly 60 hours of moving players a day, and about 28 room-hours. After that online play stops until 00:00 UTC. The arithmetic is an estimate, not measured on Cloudflare.

@@ -2,3 +2,6 @@ data-raw/
 .snaps/
 .DS_Store
 __pycache__/
+dist/
+node_modules/
+.wrangler/

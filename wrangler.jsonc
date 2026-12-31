@@ -1,0 +1,9 @@
+// How Cloudflare runs the game: plain files from dist/, plus the relay for /ws/. See "Putting it online" in README.md.
+{
+  "name": "trent-sim",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/ws/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RelayRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RelayRoom"] }]
+}

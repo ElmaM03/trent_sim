@@ -1,61 +1,44 @@
-// net.js: racing other people without a server of our own. Browsers talk to each other directly (WebRTC). The free PeerJS
-// service only introduces them. The first person in a room hosts it: they hand out lanes, start the race and pass messages on.
+// net.js: racing other people. Browsers only talk to the game's own server (line.js), so nobody can see anybody's network address.
+// The first person in a room hosts it: they hand out lanes and start the race. If they leave, the next person takes over.
 // Everything that arrives comes from a stranger's browser, so it is checked before use. Names are picked from a fixed list.
-const LIB = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', ROOM = 'trentsim-row1-', ROOMS = 6, SEATS = 4, WAIT = 8;
+import { dial, key } from './line.js';
+const ROOMS = 12, SEATS = 4, WAIT = 8;
 export const CREW = ['Heron', 'Otter', 'Loon', 'Beaver', 'Osprey', 'Muskrat', 'Kingfisher', 'Turtle', 'Mink', 'Pike', 'Swallow', 'Heron II'];
-let lib = null;
-export const load = () => lib ||= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('offline')); }; document.head.append(s); });
-const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, seat = v => Number.isInteger(v) && v >= 0 && v < SEATS, name = v => Number.isInteger(v) && v >= 0 && v < CREW.length;
-const state = m => num(m.x, -2000, 2000) && num(m.z, -2000, 2000) && num(m.h, -100, 100) && num(m.v, 0, 12) && num(m.n, 0, 9999);
+const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, name = v => Number.isInteger(v) && v >= 0 && v < CREW.length, person = v => Number.isInteger(v) && v >= 1 && v <= 2e9;
+const state = p => p.length === 5 && num(p[0], -2000, 2000) && num(p[1], -2000, 2000) && num(p[2], -100, 100) && num(p[3], 0, 12) && num(p[4], 0, 9999), round = (v, k) => Math.round(v * k) / k;
+const lanes = m => Array.isArray(m.seats) && m.seats.length === SEATS && Array.isArray(m.who) && m.who.length === SEATS && m.seats.every((v, i) => v === null ? m.who[i] === null : name(v) && person(m.who[i]));
 
 // on: lobby({ seats, me, host, left }), go({ seed, seats, me }), state(seat, m), end(seat, time), left(seat), lost(reason)
 export function createNet(on) {
-  let run = 0, peer = null, host = false, up = null, conns = new Map(), seats = [], me = 0, racing = false, timer = 0, left = null;
-  const close = () => { run++; clearInterval(timer); timer = 0; const p = peer; peer = up = null; conns = new Map(); host = racing = false; left = null; seats = []; try { p?.destroy(); } catch { /* already closed */ } };
-  addEventListener('pagehide', close);
-  const open = (id, mine) => new Promise(ok => { // a line to the introduction service, under a name of our own or a random one
-    const p = id ? new window.Peer(id, { debug: 0 }) : new window.Peer({ debug: 0 }); let done = false; const end = r => { if (done) return; done = true; clearTimeout(t); if (r !== 'ok' || mine !== run) { p.destroy(); ok([mine !== run ? 'stop' : r]); } else ok(['ok', p]); }, t = setTimeout(() => end('offline'), 9000);
-    p.on('open', () => end('ok')); p.on('error', e => end(e.type === 'unavailable-id' ? 'taken' : 'offline')); });
-  const send = (c, m) => { if (c?.open) c.send(m); }, all = (m, but) => { for (const [i, c] of conns) if (i !== but) send(c, m); };
-  const tell = () => { for (const [i, c] of conns) send(c, { t: 'room', seats, you: i, left }); on.lobby({ seats, me, host, left }); };
-
-  function serve(p) {
-    peer = p; host = true; me = 0; seats = [Math.floor(Math.random() * CREW.length), null, null, null]; conns = new Map(); left = null;
-    p.on('connection', c => c.on('open', () => {
-      const i = seats.indexOf(null); if (racing || i < 0) { send(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
-      let n; do n = Math.floor(Math.random() * CREW.length); while (seats.includes(n)); seats[i] = n; conns.set(i, c); left = WAIT; tell();
-      const gone = () => { if (conns.get(i) !== c) return; conns.delete(i); if (racing) { all({ t: 'bye', i }); on.left(i); } else { seats[i] = null; if (!conns.size) left = null; tell(); } };
-      c.on('close', gone); c.on('error', gone);
-      c.on('data', m => { if (!m || typeof m !== 'object' || conns.get(i) !== c || !racing) return; if (m.t === 'p' && state(m)) { const q = { t: 'p', i, x: m.x, z: m.z, h: m.h, v: m.v, n: m.n }; all(q, i); on.state(i, q); } else if (m.t === 'end' && num(m.s, 40, 900)) { all({ t: 'end', i, s: m.s }, i); on.end(i, m.s); } });
-    }));
-    p.on('disconnected', () => { if (peer === p && !p.destroyed) p.reconnect(); });
-    timer = setInterval(() => { if (racing || left === null) return; left--; if (left <= 0) api.start(); else tell(); }, 1000); tell();
+  let run = 0, line = null, host = false, u = 0, seats = [], who = [], racing = false, timer = 0, left = null; // seats: a name for each lane, who: the person in it
+  const close = () => { run++; clearInterval(timer); timer = 0; const l = line; line = null; host = racing = false; left = null; seats = []; who = []; l?.close(); };
+  addEventListener('pagehide', close); document.addEventListener('visibilitychange', () => line?.sleep(document.hidden));
+  const me = () => who.indexOf(u), show = () => on.lobby({ seats: [...seats], me: me(), host, left }), tell = () => { line.down({ t: 'room', seats, who, left }); show(); };
+  const sit = v => { const i = who.indexOf(null); if (i < 0) return; let n; do n = Math.floor(Math.random() * CREW.length); while (seats.includes(n)); seats[i] = n; who[i] = v; };
+  function lead() { // I hand out the lanes from now on
+    host = true; if (racing) return; if (!seats.length) { seats = Array(SEATS).fill(null); who = Array(SEATS).fill(null); }
+    who.forEach((v, i) => { if (v !== null && v !== u && !line.all.has(v)) seats[i] = who[i] = null; }); for (const v of [u, ...line.all]) if (!who.includes(v)) sit(v);
+    left = line.all.size > 1 ? left ?? WAIT : null; clearInterval(timer); timer = setInterval(() => { if (!host || racing || left === null) return; left--; if (left <= 0) api.start(); else tell(); }, 1000); tell();
   }
-  const join = (p, id, mine) => new Promise(ok => {
-    const c = p.connect(id, { reliable: true }); let done = false; const end = r => { if (done) return; done = true; clearTimeout(t); p.off('error', bad); if (r !== 'ok') c.close(); ok(mine !== run ? 'stop' : r); }, t = setTimeout(() => end('full'), 7000), bad = e => end(e.type === 'peer-unavailable' ? 'none' : 'offline'); p.on('error', bad);
-    c.on('data', m => { if (mine !== run || !m || typeof m !== 'object') return;
-      if (m.t === 'full') end('full');
-      else if (m.t === 'room' && Array.isArray(m.seats) && m.seats.length === SEATS && m.seats.every(v => v === null || name(v)) && seat(m.you)) { peer = p; up = c; host = false; seats = m.seats; me = m.you; left = num(m.left, 0, 99) ? m.left : null; end('ok'); if (!racing) on.lobby({ seats, me, host, left }); }
-      else if (m.t === 'go' && up === c && !racing && num(m.seed, 0, 1e9)) { racing = true; on.go({ seed: m.seed, seats, me }); }
-      else if (racing && seat(m.i) && m.i !== me) { if (m.t === 'p' && state(m)) on.state(m.i, m); else if (m.t === 'end' && num(m.s, 40, 900)) on.end(m.i, m.s); else if (m.t === 'bye') on.left(m.i); } });
-    c.on('close', () => { if (up === c && mine === run) { const was = racing; close(); on.lost(was ? 'race' : 'lobby'); } });
-  });
+  const ears = go => { const live = f => (...a) => { if (go === run && line) f(...a); }; return {
+    host: live(v => { if (v === u) { if (!host) lead(); } else host = false; }),
+    join: live(v => { if (!host || racing) return; sit(v); left = WAIT; tell(); }),
+    left: live(v => { const i = who.indexOf(v); if (i < 0) return; if (racing) { on.left(i); return; } seats[i] = who[i] = null; if (host) { if (line.all.size < 2) left = null; tell(); } }),
+    all: live(list => { if (racing) for (const [v, ...p] of list) { const i = who.indexOf(v); if (i >= 0 && state(p)) on.state(i, { x: p[0], z: p[1], h: p[2], v: p[3], n: p[4] }); } }),
+    down: live(m => { if (host || racing || !m || typeof m !== 'object' || !lanes(m) || !m.who.includes(u)) return; seats = m.seats; who = m.who;
+      if (m.t === 'room') { left = num(m.left, 0, 99) ? m.left : null; show(); } else if (m.t === 'go' && num(m.seed, 0, 1e9)) { racing = true; on.go({ seed: m.seed, seats: [...seats], me: me() }); } }),
+    cast: live((v, m) => { const i = who.indexOf(v); if (racing && i >= 0 && m?.t === 'end' && num(m.s, 40, 900)) on.end(i, m.s); }),
+    lost: () => { if (go !== run) return; const was = racing; close(); on.lost(was ? 'race' : 'offline'); } }; };
   const api = {
-    get on() { return !!peer; }, get racing() { return racing; },
+    get on() { return !!line; }, get racing() { return racing; },
     // code: a private room shared by link. Without one, take the first public room with a free lane, or open one.
     async find(code) {
-      close(); const mine = run; try { await load(); } catch { if (mine === run) on.lost('offline'); return; } if (mine !== run) return;
-      let [r, p] = await open(null, mine); if (r === 'stop') return; if (r !== 'ok') { on.lost('offline'); return; } peer = p;
-      for (let k = 0; k < (code ? 4 : ROOMS * 2); k++) {
-        const id = ROOM + (code ? 'x' + code : 1 + (k >> 1)), j = await join(p, id, mine); if (j === 'stop') return; if (j === 'ok') return;
-        if (j === 'offline') break; if (j === 'full') { if (code) { on.lost('full'); close(); return; } k |= 1; continue; }
-        const [h, q] = await open(id, mine); if (h === 'stop') return; if (h === 'ok') { peer = null; p.destroy(); serve(q); return; } if (h === 'offline') break;
-        await new Promise(s => setTimeout(s, 900)); if (mine !== run) return;
-      }
-      close(); on.lost('offline');
+      close(); const go = run; u = 1 + Math.floor(Math.random() * 1999999999); let r = 'full'; const secret = key();
+      for (let k = 1; k <= (code ? 1 : ROOMS) && r === 'full'; k++) { r = await dial(`row-${code ? 'x' + code : k}`, u, secret, ears(go)); if (go !== run) { r.close?.(); return; } }
+      if (typeof r === 'string') { close(); on.lost(r === 'full' ? 'full' : 'offline'); return; } line = r; if (document.hidden) line.sleep(true); if (line.host === u) lead(); // otherwise the host sends the lanes
     },
-    start() { if (!host || racing || !conns.size) return; racing = true; const seed = Math.floor(Math.random() * 1e9); all({ t: 'go', seed }); on.go({ seed, seats: [...seats], me }); },
-    state(m) { m = { t: 'p', ...m }; if (host) all({ ...m, i: 0 }); else send(up, m); }, end(s) { if (host) all({ t: 'end', i: 0, s }); else send(up, { t: 'end', s }); }, close,
+    start() { if (!host || racing || line.all.size < 2) return; racing = true; line.lock(true); const seed = Math.floor(Math.random() * 1e9); line.down({ t: 'go', seed, seats, who }); on.go({ seed, seats: [...seats], me: me() }); },
+    state(m) { line?.p([round(m.x, 100), round(m.z, 100), round(m.h, 1000), round(m.v, 100), m.n]); }, end(s) { line?.cast({ t: 'end', s }); }, close,
   };
   return api;
 }

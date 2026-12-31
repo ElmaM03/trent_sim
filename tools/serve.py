@@ -9,6 +9,8 @@ so a coding agent can open and look at what it rendered. Only same-host requests
 """
 import functools, http.server, os, sys
 
+import relay
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 5390
 
@@ -17,6 +19,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
+
+    def do_GET(self):
+        if self.path.startswith('/ws/'): return relay.handle(self)  # online play, the local stand-in for server/worker.js
+        super().do_GET()
 
     def do_POST(self):
         ok = (f'localhost:{PORT}', f'127.0.0.1:{PORT}')
