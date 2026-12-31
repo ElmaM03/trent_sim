@@ -22,7 +22,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   const wet = (x, z, y) => isWater(x, z) && surface(x, z, y) <= heightAt(x, z) + 0.01; // a deck over the river is dry
   const pos = new THREE.Vector3(0, heightAt(0, 0), 0);
   const st = { yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, phase: 0, camDist: DIST, sprint: false };
-  const keys = new Set();
+  const keys = new Set(), people = []; // people: students near you, kept up to date by crowd.js
 
   const hero = createCharacter(), rig = hero.rig;
 
@@ -61,6 +61,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   // ---- collision: push the circle out of nearby footprint edges (only below the roof)
   const near = (x, z) => { const s = new Set(); for (const [a, b] of [[R, R], [-R, R], [R, -R], [-R, -R]]) for (const r of buildings.grid.at(x + a, z + b)) s.add(r); return s; };
   function collide() {
+    for (const p of people) { const dx = pos.x - p.x, dz = pos.z - p.z, d = Math.hypot(dx, dz), m = .62; if (d < m && d > 1e-4 && Math.abs(pos.y - p.y) < 1.7) { pos.x = p.x + dx / d * m; pos.z = p.z + dz / d * m; } }
     for (const [x, z, r] of trunks.at(pos.x, pos.z)) { const dx = pos.x - x, dz = pos.z - z, d = Math.hypot(dx, dz), m = r + R; if (d < m && d > 1e-4) { pos.x = x + dx / d * m; pos.z = z + dz / d * m; } }
     for (const b of near(pos.x, pos.z)) {
       if (pos.y > b.top - 0.2 || pos.y + 1.8 < b.base - 2) continue;
@@ -110,7 +111,7 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
     else if (st.ground && pos.y - g < 0.4 && st.vy <= 0) pos.y = g; // stick to downhill slopes
 
     // step phase by distance: one full cycle per two strides
-    const moved = Math.hypot(pos.x - x0, pos.z - z0);
+    const moved = Math.hypot(pos.x - x0, pos.z - z0); st.moving = moved > dt * 3;
     st.phase = (st.phase + moved / (STRIDE * (st.sprint ? 1.6 : 1) * 2)) % 1;
     rig.position.copy(pos);
     rig.rotation.y = st.yaw;
@@ -131,9 +132,16 @@ export function createPlayer({ camera, dom, heightAt, deckAt, under = () => fals
   }
 
   return {
-    rig, pos, state: st, update,
+    rig, pos, state: st, update, people, surface,
+    clear(x, z, y) { // could someone stand here with their feet at y?
+      if (wet(x, z, y) || under(x, z, surface(x, z, y))) return false;
+      for (const [a, b, r] of trunks.at(x, z)) if (Math.hypot(x - a, z - b) < r + .25) return false;
+      for (const b of buildings.grid.at(x, z)) if (!(y > b.top - .2 || y + 1.8 < b.base - 2) && inside(b.rings, x, z)) return false;
+      return true;
+    },
     pause(on) { st.paused = on; keys.clear(); if (on) { stick.id = eye.id = null; stick.x = stick.y = 0; ring.style.display = 'none'; } }, // title screen or map open
     go(x, z) { pos.set(x, surface(x, z, Infinity), z); st.vy = 0; },
+    face(x, z) { st.yaw = Math.atan2(-(x - pos.x), -(z - pos.z)); st.camYaw = st.yaw + .62; st.camPitch = -.1; rig.rotation.y = st.yaw; }, // turn to someone, with the camera over your shoulder
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };
 }

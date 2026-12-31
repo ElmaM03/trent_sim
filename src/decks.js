@@ -96,6 +96,6 @@ export function buildDecks(data, heightAt, modelled = {}) { // `modelled`: bridg
       }
     }
   }
-  const mat = solidMaterial(); mat.side = THREE.DoubleSide;
+  const mat = solidMaterial({ CROWD: 1 }); mat.side = THREE.DoubleSide;
   return { mesh: new THREE.Mesh(mergeGeometries(parts), mat), deckAt, under };
 }

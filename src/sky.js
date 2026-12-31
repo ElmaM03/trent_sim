@@ -16,11 +16,11 @@ function clouds(renderer) {
   return rt.texture;
 }
 export function buildSky(renderer) {
-  const drift = { value: 0 }, mesh = new THREE.Mesh(new THREE.SphereGeometry(7000, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uClouds: { value: clouds(renderer) }, uDrift: drift },
+  const drift = { value: 0 }, hdr = { value: 0 }, mesh = new THREE.Mesh(new THREE.SphereGeometry(7000, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uClouds: { value: clouds(renderer) }, uDrift: drift, uHdr: hdr },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec3 uSkyTop, uSkyMid, uSunColor; uniform sampler2D uClouds; uniform float uDrift; varying vec3 vDir;
+      uniform vec3 uSkyTop, uSkyMid, uSunColor; uniform sampler2D uClouds; uniform float uDrift, uHdr; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0), sd = max(dot(d, uSunDir), 0.0); vec3 hor = horizonColor(d);
         vec3 sky = mix(mix(hor, uSkyMid, smoothstep(0.0, 0.2, h)), uSkyTop, smoothstep(0.12, 0.8, h));
@@ -29,10 +29,14 @@ export function buildSky(renderer) {
         gx = abs(gx.x) + abs(gx.y) < abs(gx2.x) + abs(gx2.y) ? gx : gx2;
         vec4 c = textureGrad(uClouds, uv, vec2(gx.x, dFdx(h)), vec2(gx.y, dFdy(h)));
         vec3 cloud = mix(mix(uSkyMid, vec3(0.62, 0.74, 0.88), 0.7), vec3(1.0, 0.985, 0.94), c.r); cloud = mix(cloud, hor, 1.0 - smoothstep(0.03, 0.25, h));
-        sky = mix(sky, cloud, c.g * 0.93 * smoothstep(0.02, 0.08, h)); sky += uSunColor * smoothstep(0.9990, 0.9994, sd);
+        sky = mix(sky, cloud, c.g * 0.93 * smoothstep(0.02, 0.08, h)); sky += uSunColor * smoothstep(0.9990, 0.9994, sd) * mix(1.0, 40.0, uHdr); sky = mix(sky, sky * (1.0 + 0.9 * pow(sd, 6.0)), uHdr);
+        if (uHdr > 0.5) sky = mix(sky, vec3(0.20, 0.19, 0.09), smoothstep(0.0, 0.12, -d.y)); // seen from below the horizon: sunlit lawn
         gl_FragColor = vec4(sky, 1.0);
         #include <colorspace_fragment>
       }` }));
   mesh.renderOrder = -1; mesh.frustumCulled = false;
+  // The sky as an HDR light probe: every direction in real brightness, blurred copies in its smaller levels. It colours the shade and feeds reflections.
+  const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), probe = new THREE.CubeCamera(1, 9000, cube), room = new THREE.Scene();
+  U.uEnv.value = null; room.add(mesh); hdr.value = 1; probe.update(renderer, room); hdr.value = 0; room.remove(mesh); U.uEnv.value = cube.texture;
   return { mesh, update: cam => { mesh.position.copy(cam); drift.value = performance.now() / 4e6 % 1; } };
 }

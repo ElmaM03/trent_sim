@@ -58,5 +58,16 @@ export function buildWenjack({ building, heightAt, material }) {
     const n = Kit.out(p, q), P = (r, d) => [r[0] + n[0] * d, r[1] + n[2] * d], a2 = P(p, -.35), b2 = P(q, -.35); K.quad(V(p, F), V(q, F), V(q, g), V(p, h), n, STONE, BOARDS); K.quad(V(a2, F), V(b2, F), V(b2, g), V(a2, h), n.map(v => -v), STONE, BOARDS); K.quad(V(p, h), V(q, g), V(b2, g), V(a2, h), up, CAP);
     for (const [r, r2, k, w] of [[p, a2, h, -1], [q, b2, g, 1]]) K.quad(V(r, F), V(r2, F), V(r2, k), V(r, k), [(q[0] - p[0]) * w, 0, (q[1] - p[1]) * w], STONE); solid([p, q, b2, a2], Math.max(h, g)); }
   for (const [p, q] of [[[135.2, 7.45, -52.75], [136.2, 7.35, -53.1]], [[137.5, 7.35, -57.6], [139.4, 6.6, -57.6]]]) { K.beam(p, q, .06, .06, '#2f3a36'); for (const r of [p, q]) K.beam([r[0], r[1] - .95, r[2]], r, .06, .06, '#2f3a36'); } // handrails
+  { // Otonabee's north entrance: a dark glass front under a flat brown canopy, at the head of a concrete ramp (Street View)
+    const a = [194.75, -51.71], b = [201.1, -51.99]; K.glazing(a, b, 6.16, 9.3, { glass: '#3d484b', frame: '#4a3b30', bay: 1.05, bars: [8.45], push: .08, w: .13 }); K.prism([[194.3, -53], [201.6, -53.3], [201.6, -51.9], [194.3, -51.6]], 9.3, 10.75, '#4b3d36', ROOF, RIB); K.cap([[194.3, -53], [201.6, -53.3], [201.6, -51.9], [194.3, -51.6]], 9.3, '#6b5140', PLAIN, -1);
+    for (const x of [196.72, 196.98, 198.82, 199.08]) K.beam([x, 6.95, -51.98], [x, 7.6, -51.98], .05, .05, '#c9cdca');
+    // the plaza's board-marked concrete vent, its top falling south and its north face leaning (Street View; heights from the scan)
+    const S = K.quad.bind(K), P = [[188.5, -59.5], [191, -61.1], [196.5, -62.5], [196.9, -59], [195.8, -56.3], [191.9, -56.2]], h = p => 7.86 + (p[1] + 60) * -.2; const r = ringOut(P); r.forEach((p, i) => { const q = r[(i + 1) % r.length]; S(V(p, 5.4), V(q, 5.4), V(q, h(q)), V(p, h(p)), Kit.out(p, q), STONE, BOARDS); });
+    for (let i = 1; i + 1 < r.length; i++) K.tri(V(r[0], h(r[0])), V(r[i], h(r[i])), V(r[i + 1], h(r[i + 1])), up, '#8e8b82'); solids.push({ rings: [r], base: 5, top: 8 });
+    const N0 = [190.8, -62.9], N1 = [195.6, -64.4], T0 = [191.2, -61.4], T1 = [195.9, -62.7], B0 = [191.3, -61], B1 = [196, -62.2]; S(V(N0, 5.4), V(N1, 5.4), V(T1, 8.75), V(T0, 8.75), [-.2, .6, -1], STONE, BOARDS); S(V(T0, 8.75), V(T1, 8.75), V(B1, 8.75), V(B0, 8.75), up, CAP); S(V(B0, 5.4), V(B1, 5.4), V(B1, 8.75), V(B0, 8.75), [.2, 0, 1], STONE, BOARDS);
+    for (const [n, t, s, x] of [[N0, T0, B0, -1], [N1, T1, B1, 1]]) S(V(n, 5.4), V(s, 5.4), V(s, 8.75), V(t, 8.75), [x, 0, 0], STONE, BOARDS); solid([N0, N1, B1, B0], 8.75);
+    const bins = [[193.2, -65.5], [195, -66.1], [195.3, -65.3], [193.5, -64.7]]; K.prism(bins, 5.5, 6.7, '#7d9a8f', '#39695c'); solid(bins, 6.7);
+    solid([[187.5, -60.1], [188.6, -60.4], [188.9, -59.4], [187.9, -58.9]], 7); K.prism([[187.5, -60.1], [188.6, -60.4], [188.9, -59.4], [187.9, -58.9]], 5.4, 6.95, CAP, '#6f6350'); for (const [x, z] of [[188, -59.8], [188.5, -59.7]]) K.beam([x - .35, 7.05, z], [x + .35, 7.1, z], .7, .5, '#8a3f52', PLAIN, .5, .35);
+    building.clears = [[186, -68, 201, -53, 99]]; }
   const mesh = K.mesh(material); mesh.userData.solids = solids; return mesh;
 }

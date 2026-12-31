@@ -36,6 +36,18 @@ function solid(K, a, b, foot, top, band) { // blank board-marked wall, optionall
   const L = len(a, b); K.wall(a, b, foot, top, WALL, BOARD); K.wall(a, b, top - .12, top + .04, COPING, PLAIN, .06);
   if (band && L > 3) K.glazing(along(a, b, .6), along(a, b, L - .6), band[0], band[1], { glass: GLAZE, frame: FRAME, bay: 1.5, push: .03 });
 }
+// a timber-framed glass door in the wall edge nearest to p, at floor level y
+function doorAt(K, ring, p, y, w = 1.5, h = 2.15) {
+  let best = null; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], L = len(a, b); if (L < 1.3) return; const m = Math.min(w, L - .2) / 2, u = Math.min(L - m - .1, Math.max(m + .1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L)), q = along(a, b, u), d = len(p, q); if (!best || d < best.d) best = { d, a, b, u, m }; });
+  const { a, b, u, m } = best, P = v => along(a, b, u + v), n = m > .8 ? 2 : 1; K.wall(P(-m), P(m), y - .4, y + h + .55, WOOD, PLAIN, .17);
+  for (let i = 0; i < n; i++) { const p0 = -m + 2 * m * i / n + .1, p1 = -m + 2 * m * (i + 1) / n - .1; K.wall(P(p0), P(p1), y + .25, y + .95, GLAZE, GLASS, .19); K.wall(P(p0), P(p1), y + 1.08, y + h, GLAZE, GLASS, .19); K.wall(P(p0), P(p1), y + h + .1, y + h + .45, GLAZE, GLASS, .19); }
+}
+// a low concrete planter with shrubs
+export function planter(K, ring, y0, top, shrubs) {
+  const r = ringOut(ring); K.prism(r, y0, top, WALL, '#6b5a3f', BOARD); K.ledge([...r, r[0]], -.22, .03, top, top + .08, PALE);
+  for (const [x, z, s, c] of shrubs) { const up = top + s * 1.1, q = Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.047) * s, z + Math.sin(i * 1.047) * s]); q.forEach((a, i) => { const b = q[(i + 1) % 6], n = [(a[0] + b[0]) / 2 - x, .5, (a[1] + b[1]) / 2 - z], A = [x + (a[0] - x) * .72, top, z + (a[1] - z) * .72], B = [x + (b[0] - x) * .72, top, z + (b[1] - z) * .72]; K.quad(A, B, V(b, top + s * .5), V(a, top + s * .5), n, c); K.tri(V(a, top + s * .5), V(b, top + s * .5), [x, up, z], [n[0], 1, n[2]], c); }); }
+  return { rings: [r], base: y0 + .6, top: top + .1 };
+}
 const finish = (K, building, rings, top, material, extra = []) => { building.rings = rings; building.base = 4.6; building.top = top; const m = K.mesh(material); m.userData.solids = [{ rings, base: 4.6, top }, ...extra]; return m; };
 
 const NORTH = [[-261, 13.3], [-260, 14.7], [-254.9, 13.2], [-252, 14], [-247.7, 10.8], [-246.5, 10.7], [-243.3, 7.2], [-241.7, 3.1], [-238.8, .7], [-237.2, -2], [-234.4, -4.7], [-232.5, -4.5], [-229.3, -7.8], [-229, -10.4], [-223.5, -15.5], [-223.7, -16.2], [-215.3, -22.8], [-214.7, -24.7], [-213.3, -26], [-213, -27.9], [-209.3, -30.8], [-208, -34.9], [-204, -38.5], [-202, -42.3], [-201.8, -43.7], [-202.3, -44.9], [-201.3, -46], [-201.2, -47.7], [-199, -49.8], [-198, -53.4], [-195.8, -55], [-196, -55.9], [-194, -57.3], [-192, -60.8], [-192.5, -62.1], [-191.3, -64], [-191.7, -65.1], [-190.5, -67.2], [-192.2, -69.1], [-192.3, -72.7], [-193, -75.2], [-194.2, -75.5], [-196.1, -72.8], [-198.7, -73.2], [-200.3, -70.8], [-204.5, -66.7], [-206.2, -63.2], [-206, -61.3], [-207, -60.5], [-206.8, -58.6], [-207.7, -57.2], [-207.5, -55.6], [-214.2, -48.5], [-214.5, -47.1], [-216.2, -44.7], [-215.8, -43.6], [-216.7, -42], [-216.5, -40.1], [-217.5, -39], [-217.3, -37.3], [-221.3, -34.3], [-222, -34.5], [-223.6, -32.8], [-224.7, -32.7], [-228, -29.2], [-228, -27.8], [-231, -23.7], [-231, -22.5], [-233.1, -20.5], [-236.2, -19], [-237.3, -17.8], [-238.7, -17.5], [-242, -14.2], [-243.8, -9.8], [-245.2, -8.5], [-245.3, -7], [-246.8, -5.5], [-250.7, -3.7], [-252.1, -2.3], [-252.7, -2.5], [-256.5, 1.3], [-256.3, 2.4], [-258, 4], [-258, 5.4], [-260.2, 8], [-258.8, 10.9]];
@@ -43,6 +55,7 @@ const NORTH = [[-261, 13.3], [-260, 14.7], [-254.9, 13.2], [-252, 14], [-247.7, 
 export function buildEatonNorth({ building, material }) {
   const K = new Kit(), r = wing(K, NORTH, 3.6, 5.1, 13.2);
   for (const [x, z] of [[-243.2, .6], [-224.3, -24.4], [-220, -29], [-196.8, -55.6], [-201.5, -45.6]]) K.prism([[x - .6, z - .6], [x + .6, z - .6], [x + .6, z + .6], [x - .6, z + .6]], 13.2, 14, WALL, PALE, BOARD); // roof vents
+  for (const p of [[-252.6, 14.2], [-238.8, .6], [-225, -14.6], [-209.6, -32], [-199.8, -51.4]]) doorAt(K, r, p, 5.15); // one at the end of each covered walk
   return finish(K, building, [r], 13.2, material);
 }
 
@@ -85,8 +98,12 @@ export function buildEatonSouth({ building, material }) {
   for (let i = 0; i < 9; i++) { const t = i / 8; K.beam([-182.4 + 9 * t, 8.4, 27 - 5.4 * t], [-177 + 6 * t, 8.4, 28.6 - 5.8 * t], .12, .2, WOOD); }
   const posts = [[-176.6, 28], [-172, 24.6], [-170.1, 21.6]]; for (const q of posts) K.beam(V(q, 6), V(q, 8.5), .3, .3, WALL, BOARD);
   for (let z = -33; z <= -6; z += 2.7) { K.beam([-171.8, 8.1, z], [-169.7, 8.1, z], .16, .28, WOOD); } K.beam([-169.8, 8.1, -33.4], [-169.8, 8.1, -5.6], .2, .34, WOOD); K.beam([-169.8, 4.6, -33.2], [-169.8, 8, -33.2], .25, .25, WALL, BOARD);
+  // doors: the main entrance, the ends of the commons corridor, and one at each covered walk
+  doorAt(K, c, [-179.1, 22.9], 6.29, 3.2, 2); doorAt(K, c, [-191, 25], 4.8); doorAt(K, c, [-187.2, -28], 5.05); doorAt(K, c, [-185, -46], 5); for (const p of [[-275.8, 56.4], [-257.7, 45], [-238, 33], [-214.4, 31.8]]) doorAt(K, west, p, 4.8);
+  const beds = [planter(K, [[-174, 17], [-169.4, 16.6], [-169.2, 21], [-172.9, 21.1]], 5.6, 6.95, [[-172.4, 18.8, .9, '#7d3b45'], [-170.7, 19.4, .8, '#7d3b45'], [-171, 17.7, .5, '#6f7a45']]), planter(K, [[-181.8, 28.4], [-181.6, 26.8], [-179.8, 25], [-178.2, 26.4], [-179, 28.6]], 5.6, 6.95, [[-180.2, 27.2, .75, '#6f7a45'], [-179.4, 26.2, .5, '#a0563f']])];
+  const RAIL = '#2e3335'; for (const x of [-167.8, -166.2]) { K.beam([x, 6.3, 11.3], [x, 7.2, 14.9], .06, .06, RAIL); for (const [z, y] of [[11.4, 5.37], [14.8, 6.29]]) K.beam([x, y, z], [x, y + .92, z], .05, .05, RAIL); } // handrails on the wide steps
   const box4 = ([x, z], r) => [[x - r, z - r], [x - r, z + r], [x + r, z + r], [x + r, z - r]];
-  return finish(K, building, [ringOut(c), west, east, ringOut(link)], T, material, [{ rings: [west], base: 4.7, top: 12.8 }, { rings: [east], base: 6.3, top: 14 }, ...posts.map(q => ({ rings: [box4(q, .15)], base: 6.2, top: 8.4 }))]);
+  return finish(K, building, [ringOut(c), west, east, ringOut(link)], T, material, [{ rings: [west], base: 4.7, top: 12.8 }, { rings: [east], base: 6.3, top: 14 }, ...posts.map(q => ({ rings: [box4(q, .15)], base: 6.2, top: 8.4 })), ...beds]);
 }
 
 // The covered walkways: flat concrete roofs with a raised edge, on pairs of wall-like piers, linking every entrance
@@ -101,10 +118,10 @@ export function buildEatonWalks({ building, material }) {
   };
   const chain = (p, w, y) => { for (let i = 0; i + 1 < p.length; i++) run(p[i], p[i + 1], w, y); };
   chain([[-279.3, 50.6], [-259.6, 38.2], [-241, 25.9], [-191.4, 25]], 2.7, 7.35); // along the south wing
-  for (const [a, b, w] of [[[-279.2, 50.2], [-275.8, 56.4], 3.2], [[-261.6, 38.6], [-257.7, 45], 4], [[-240.4, 26], [-238, 33], 4], [[-214.4, 25], [-214.4, 31.8], 4], [[-193, 17.6], [-193, 31], 3.8]]) run(a, b, w, 7.3, { piers: false });
+  for (const [a, b, w] of [[[-279.2, 50.2], [-275.8, 56.4], 3.2], [[-261.6, 38.6], [-257.7, 45], 4], [[-240.4, 26], [-238, 33], 4], [[-214.4, 25], [-214.4, 31.8], 4], [[-193, 17.6], [-193, 31], 3.8]]) run(a, b, w, 7.3, { piers: false, col: WOOD, t: .35 });
   chain([[-248.2, 19.8], [-234.6, 5], [-220.6, -10.4], [-206, -27.6]], 2.7, 7.7); // along the north wing
-  for (const [a, b, w] of [[[-247.6, 19], [-252.6, 14.2], 4.4], [[-234.6, 4.6], [-238.8, .6], 4], [[-220.8, -10.2], [-225, -14.6], 3.8], [[-205.8, -28], [-209.6, -32], 4]]) run(a, b, w, 7.65, { piers: false });
-  run([-201.6, -34.4], [-195.6, -48.4], 2.8, 7.7); run([-195, -48.6], [-199.8, -51.4], 3.6, 7.65, { piers: false });
+  for (const [a, b, w] of [[[-247.6, 19], [-252.6, 14.2], 4.4], [[-234.6, 4.6], [-238.8, .6], 4], [[-220.8, -10.2], [-225, -14.6], 3.8], [[-205.8, -28], [-209.6, -32], 4]]) run(a, b, w, 7.65, { piers: false, col: WOOD, t: .35 });
+  run([-201.6, -34.4], [-195.6, -48.4], 2.8, 7.7); run([-195, -48.6], [-199.8, -51.4], 3.6, 7.65, { piers: false, col: WOOD, t: .35 });
   run([-204.6, -27.8], [-186, -27.8], 4.4, 8.3); run([-188.4, -69.6], [-188.2, -30.2], 4.6, 7.8, { col: WOOD, t: .35 }); // link to the commons, and the timber-edged walk from the north
   building.rings = []; building.top = 7.8; building.base = 4.6;
   building.clears = [[-206, -31, -184, -24, 4.2], [-192, -71, -185, -28, 4.2], [-242, 23, -190, 29, 4], [-196, 15, -185, 24, 4]];

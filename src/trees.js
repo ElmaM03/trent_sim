@@ -62,8 +62,8 @@ const material = (time, leaf) => new THREE.ShaderMaterial({ side: THREE.DoubleSi
       if (vUv2.x > -0.5 && texture2D(uLeaf, clamp(vUv2, 0.004, 0.996)).a < 0.45) discard;
       #endif
       vec3 n = normalize(vN), v = normalize(vWorld - cameraPosition); float ndl = dot(n, uSunDir);
-      vec3 c = twoTone(vCol, n, smoothstep(0.02, 0.10, ndl));
-      c += vCol * vec3(0.30, 0.20, 0.04) * pow(max(dot(v, uSunDir), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.4, ndl)); // sun glowing through leaves
+      vec3 c = light(vCol, n, n, smoothstep(0.02, 0.10, ndl), 1.0);
+      c += through(vCol, n, vWorld, 1.0, 0.55) * (1.0 - smoothstep(0.1, 0.5, ndl)); // sun glowing through leaves
       gl_FragColor = vec4(fog(c, vWorld), 1.0);
       #include <colorspace_fragment>
     }` });

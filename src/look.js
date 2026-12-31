@@ -27,6 +27,10 @@ export const U = {
   uBounce: { value: v3(palette.bounce) }, uHorizon: { value: lin(palette.horizon) }, uHorizonSun: { value: lin(palette.horizonSun) },
   uFog: { value: new THREE.Vector4(...palette.fog) }, uFogDesat: { value: palette.fogDesat },
   uMan: { value: new THREE.Vector3(0, -999, 0) }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowC: { value: new THREE.Vector4(0, 0, 0.001, 0.1) },
+  // the finer look (surface.js, shadow.js, sky.js, reflect.js, crowd.js fill these in)
+  uDetail: { value: null }, uCanopy: { value: null }, uCanopyR: { value: new THREE.Vector4(0, 0, 1, 1) }, uEnv: { value: null }, uShadowD: { value: null }, uSoft: { value: 1 }, uFine: { value: 1 },
+  uMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4(0, 1, 0, 1e6) }, uMir2: { value: null }, uMir2M: { value: new THREE.Matrix4() }, uMir2P: { value: new THREE.Vector4(0, 1, 0, 1e6) },
+  uMen: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) }, uMenN: { value: 0 },
   uSkyTop: { value: lin(palette.skyTop) }, uSkyMid: { value: lin(palette.skyMid) }, uSunColor: { value: lin(palette.sun) },
 };
 
@@ -36,19 +40,77 @@ export const LIGHT = /* glsl */`
 uniform vec3 uSunDir, uSunTint, uShadeMul, uBounce, uMan;
 uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform vec4 uShadowC; // C: centre x, z, radius, texel in metres
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+uniform sampler2D uShadowD, uCanopy; uniform vec4 uCanopyR; uniform float uSoft, uFine; uniform mediump sampler2DArray uDetail; uniform samplerCube uEnv;
+uniform sampler2D uMir, uMir2; uniform mat4 uMirM, uMir2M; uniform vec4 uMirP, uMir2P; // planar mirrors: water, and the nearest wall of glass (plane: normal, distance)
+#ifdef CROWD
+uniform vec3 uMen[8]; uniform int uMenN;
+#endif
+float body(vec3 p, vec3 man) { // a person's own shadow: legs, body, then a round head
+  vec2 m = man.xz - p.xz; float k = dot(m, uSunDir.xz) / dot(uSunDir.xz, uSunDir.xz), y = p.y + k * uSunDir.y - man.y;
+  if (k < 0.02 || k > 6.0 || y < -0.1 || y > 1.84) return 1.0;
+  float h = (y - 1.62) / 0.23, w = y > 1.42 ? 0.18 * sqrt(max(0.0, 1.0 - h * h)) : mix(0.13, 0.25, smoothstep(0.6, 0.95, y)) - 0.1 * smoothstep(1.28, 1.42, y), s = 0.015 + 0.03 * k; // softer the further it falls
+  return smoothstep(w - s, w + s, length(m - k * uSunDir.xz));
+}
+// Soft sun shadows: look for what blocks the sun, and blur more the further away it is. A step stays crisp, a treetop is soft.
 float sunVis(vec3 p, vec3 n) {
+  #ifdef QUICK
+  // grass and leaves: one filtered read each, there are thousands of them
+  float e1 = distance(p.xz, uShadowC.xy) / uShadowC.z, q1 = e1 < 1.0 ? mix(texture(uShadow, (uShadowM * vec4(p + n * (0.05 + uShadowC.w * 1.2), 1.0)).xyz), 1.0, smoothstep(0.8, 1.0, e1)) : 1.0; return q1 * body(p, uMan);
+  #endif
   float v = 1.0, edge = distance(p.xz, uShadowC.xy) / uShadowC.z;
-  if (edge < 1.0) {
-    vec3 q = (uShadowM * vec4(p + n * (0.06 + uShadowC.w * 1.5), 1.0)).xyz; float t = 0.7 / float(textureSize(uShadow, 0).x);
-    v = 0.25 * (texture(uShadow, q + vec3(-t, -t, 0.0)) + texture(uShadow, q + vec3(t, -t, 0.0)) + texture(uShadow, q + vec3(-t, t, 0.0)) + texture(uShadow, q + vec3(t, t, 0.0)));
-    v = mix(smoothstep(0.2, 0.8, v), 1.0, smoothstep(0.8, 1.0, edge));
+  if (edge < 1.0 && dot(n, uSunDir) > 0.0) {
+    float R = uShadowC.z / 0.96, size = 2.0 * R; vec3 q = (uShadowM * vec4(p + n * (0.05 + uShadowC.w * 1.2), 1.0)).xyz;
+    vec3 X = vec3(uShadowM[0][0], uShadowM[1][0], uShadowM[2][0]) * size, Y = vec3(uShadowM[0][1], uShadowM[1][1], uShadowM[2][1]) * size;
+    vec2 g = clamp(vec2(dot(n, X), dot(n, Y)) / max(dot(n, uSunDir), 0.15), -4.0, 4.0) / 899.0; // the surface's own slope, so wide blurs do not shade themselves
+    float pen = 0.13; int N = 5; bool deep = false;
+    if (uSoft > 0.5) {
+      float sum = 0.0, c = 0.0;
+      for (int i = 0; i < 6; i++) { float a = float(i) * 2.4 + 0.6, r = sqrt((float(i) + 0.5) / 6.0) * 1.1; vec2 o = vec2(cos(a), sin(a)) * r; float b = 1.0 - texture(uShadowD, q.xy + o / size).r, z = q.z + dot(o, g); if (b < z - 0.0007) { sum += z - b; c += 1.0; } }
+      deep = c > 5.5; pen = c > 0.0 ? clamp(sum / c * 899.0 * 0.055, 0.09, 1.0) : 0.10; pen = mix(0.10, pen, smoothstep(0.0, 3.5, c)); if (c > 0.0) N = 10; // open sun and deep shade are settled already; only edges need the full blur
+    }
+    v = 0.0;
+    if (!deep) for (int i = 0; i < N; i++) { float a = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(N)) * pen; vec2 o = vec2(cos(a), sin(a)) * r; v += texture(uShadow, vec3(q.xy + o / size, q.z + dot(o, g))); }
+    v = mix(smoothstep(0.04, 0.96, v / float(N)), 1.0, smoothstep(0.8, 1.0, edge));
   }
-  vec2 m = uMan.xz - p.xz; float k = dot(m, uSunDir.xz) / dot(uSunDir.xz, uSunDir.xz), y = p.y + k * uSunDir.y - uMan.y; // the walker's own shadow
-  if (k > 0.02 && k < 6.0 && y > -0.1 && y < 1.84) { // legs, body, then a round head
-    float h = (y - 1.62) / 0.23, w = y > 1.42 ? 0.18 * sqrt(max(0.0, 1.0 - h * h)) : mix(0.13, 0.25, smoothstep(0.6, 0.95, y)) - 0.1 * smoothstep(1.28, 1.42, y);
-    v *= smoothstep(w - 0.02, w + 0.02, length(m - k * uSunDir.xz));
-  }
+  v *= body(p, uMan);
+  #ifdef CROWD
+  if (n.y > 0.6) for (int i = 0; i < uMenN; i++) v *= body(p, uMen[i]);
+  #endif
   return v;
+}
+// Ambient occlusion baked from the tree scan and the building outlines: less sky light under crowns and beside walls
+float canopy(vec3 p) { vec2 c = texture(uCanopy, (p.xz - uCanopyR.xy) / uCanopyR.zw).rg; return (1.0 - 0.34 * smoothstep(0.05, 0.9, c.r)) * (1.0 - 0.30 * c.g); }
+// Normal map, height and roughness, laid flat on floors and upright on walls. Returns the bent normal; h and rough come out too.
+vec3 bump(vec3 n, vec3 p, float layer, float scale, float amt, out float h, out float rough) {
+  vec3 t = abs(n.y) > 0.75 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-n.z, 0.0, n.x)), b = abs(n.y) > 0.75 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  vec4 d = texture(uDetail, vec3(vec2(dot(p, t), dot(p, b)) * scale, layer)); h = d.b; rough = d.a;
+  return normalize(n + (t * (d.x * 2.0 - 1.0) + b * (d.y * 2.0 - 1.0)) * amt * uFine);
+}
+// Sun glint (GGX) and sky reflection for a surface of this roughness
+vec3 gloss(vec3 n, vec3 p, float rough, float shadow) {
+  vec3 v = normalize(cameraPosition - p), h = normalize(v + uSunDir); float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.0), nv = clamp(dot(n, v), 0.0, 1.0), nl = max(dot(n, uSunDir), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
+  float fr = 0.04 + 0.96 * pow(1.0 - max(dot(v, h), 0.0), 5.0), fe = 0.04 + max(1.0 - rough - 0.04, 0.0) * pow(1.0 - nv, 5.0);
+  vec3 r = reflect(-v, n); r.y = abs(r.y);
+  return uSunTint * min(a2 / (3.1416 * d * d) * fr * nl / max(0.25, 4.0 * nl * nv), 3.0) * shadow * 2.4 + min(textureLod(uEnv, r, rough * 6.0).rgb, vec3(1.2)) * fe * 0.6;
+}
+vec3 mirrored(sampler2D t, mat4 m, vec3 p, vec2 wob, vec3 other) { vec4 q = m * vec4(p, 1.0); vec2 u = q.xy / q.w + wob; float e = smoothstep(0.0, 0.04, min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y))); return mix(other, texture(t, clamp(u, 0.002, 0.998)).rgb, q.w > 0.0 ? e : 0.0); }
+// Window glass: its own dark tint looking in, the real surroundings at a glance. The nearest big pane is a true mirror, the rest use the sky.
+vec3 glassy(vec3 base, vec3 n, vec3 p, float shadow) {
+  vec3 v = normalize(cameraPosition - p); float nv = abs(dot(n, v)), f = 0.13 + 0.80 * pow(1.0 - nv, 3.5); if (dot(n, v) < 0.0) n = -n;
+  vec2 wob = (texture(uDetail, vec3(p.xz * 0.05 + p.y * 0.07, 2.0)).xy - 0.5) * 0.02; vec3 r = reflect(-v, n + vec3(wob.x, wob.y, wob.x)); vec3 s = min(textureLod(uEnv, vec3(r.x, max(r.y, -0.25), r.z), 0.5).rgb, vec3(1.4));
+  if (dot(n, uMir2P.xyz) > 0.995 && abs(dot(p, uMir2P.xyz) - uMir2P.w) < 0.12) s = mirrored(uMir2, uMir2M, p, wob * 0.6, s);
+  vec3 h = normalize(v + uSunDir); return base * mix(uShadeMul, uSunTint, 0.55 * shadow) * (1.0 - f) + s * f + uSunTint * pow(max(dot(n, h), 0.0), 700.0) * 3.0 * shadow;
+}
+// Light coming through thin things (leaves, grass, ears): strongest looking toward the sun
+vec3 through(vec3 albedo, vec3 n, vec3 p, float shadow, float thin) { vec3 v = normalize(p - cameraPosition); float b = pow(max(dot(v, normalize(uSunDir - n * 0.35)), 0.0), 4.0) + 0.22 * max(-dot(n, uSunDir), 0.0); return albedo * albedo * vec3(1.9, 1.5, 0.7) * uSunTint * b * thin * shadow; }
+// Skin: light creeps past the edge of the shade and reddens there
+vec3 skin(vec3 albedo, vec3 n, float shadow) { float d = dot(n, uSunDir); vec3 w = smoothstep(vec3(-0.45, -0.18, -0.10), vec3(0.30, 0.22, 0.18), vec3(d)); return albedo * mix(uShadeMul * vec3(1.12, 1.0, 0.95), uSunTint, w * shadow); }
+vec3 light(vec3 albedo, vec3 g, vec3 n, float shadow, float ao) { // g: the real surface, which decides lit or shade; n: with its bumps, for relief
+  float ndl = dot(g, uSunDir), lit = smoothstep(0.0, 0.09, ndl) * shadow, wall = 1.0 - abs(g.y), k = dot(n, uSunDir) - ndl;
+  vec3 sky = textureLod(uEnv, vec3(n.x, max(n.y, -0.2), n.z), 6.0).rgb; sky = mix(vec3(1.0), sky / max(luma(sky), 0.05), 0.22);
+  vec3 sun = albedo * uSunTint * (0.93 + 0.13 * smoothstep(0.62, 0.70, ndl)) * (1.0 + 0.9 * k) * mix(1.0, ao, 0.35);
+  vec3 shade = (albedo * uShadeMul * sky * (0.94 + 0.14 * smoothstep(-0.2, 0.9, g.y)) * (1.0 + 0.35 * (n.y - g.y) + 0.25 * k) + albedo * uBounce * wall) * ao;
+  return mix(shade, sun, lit);
 }
 vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
   float ndl = dot(n, uSunDir), lit = smoothstep(0.0, 0.09, ndl) * shadow, wall = 1.0 - abs(n.y);
@@ -90,7 +152,13 @@ export function solidMaterial(defines = {}) {
       #ifdef LANDMARK
       attribute float aKind; varying float vKind;
       #endif
+      #ifdef HERO
+      attribute float aSkin; varying float vSkin;
+      #endif
       void main() {
+        #ifdef HERO
+        vSkin = aSkin;
+        #endif
         #ifdef LANDMARK
         vKind = aKind;
         #endif
@@ -108,22 +176,21 @@ export function solidMaterial(defines = {}) {
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
       varying vec3 vCol, vN, vWorld;
+      #ifdef HERO
+      varying float vSkin;
+      #endif
       #ifdef LANDMARK
       // aKind: 0 plain, 1 rubble-aggregate concrete, 2 glass, 3 board-marked concrete, 4 upright ribs, 5 upright boards (landmarks/kit.js sets it)
       varying float vKind; uniform vec3 uSkyMid, uSkyTop;
       float cell(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float blot(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cell(i), cell(i + vec2(1, 0)), f.x), mix(cell(i + vec2(0, 1)), cell(i + vec2(1, 1)), f.x), f.y); }
       vec3 surface(vec3 col, vec3 n) {
-        if (vKind < 0.5 || abs(n.y) > (vKind > 3.5 ? 0.997 : 0.7) && vKind != 2.0) return col;
+        if (vKind < 0.5 || abs(n.y) > (vKind > 3.5 ? 0.997 : 0.7) ) return col;
         vec2 uv = vec2(dot(vWorld.xz, normalize(vec2(-n.z, n.x) + 1e-5)), vWorld.y); float w = max(fwidth(uv.x), fwidth(uv.y));
         if (vKind < 1.5) { // painted stone chips up close, soft stains far away
           vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * uv; float near = 1.0 - smoothstep(0.02, 0.09, w);
           float chip = blot(q * vec2(4.2, 7.5) + 2.2 * blot(q * 2.1 + 5.0)), mott = blot(q * 0.9 + 1.5 * blot(q * 0.6));
           return col * (0.94 + 0.09 * mott + 0.05 * blot(uv * 0.24 + 9.0)) * mix(1.0, 0.97 + 0.07 * smoothstep(0.62, 0.72, chip) - 0.08 * (1.0 - smoothstep(0.22, 0.32, chip)), near);
-        }
-        if (vKind < 2.5) { // glass: darker looking straight in, sky at a glancing angle, soft diagonal streaks
-          vec3 v = normalize(cameraPosition - vWorld); float f = pow(1.0 - abs(dot(n, v)), 2.0), s = smoothstep(0.55, 0.6, blot(vec2(uv.x * 0.22 + uv.y * 0.35, 3.0)));
-          return mix(col, mix(uSkyMid, uSkyTop, 0.35), 0.06 + 0.5 * f + 0.10 * s);
         }
         if (vKind > 4.5) { // concrete poured against rough upright planks about 18 cm wide, each its own tone, streaked by rain
           float k = uv.x / 0.18, far = 1.0 - smoothstep(0.05, 0.16, w), line = 1.0 - smoothstep(0.008, 0.008 + w, abs(fract(k) - 0.5) * 0.18);
@@ -138,13 +205,22 @@ export function solidMaterial(defines = {}) {
       }
       #endif
       void main() {
-        vec3 n = normalize(vN), c;
-        #ifdef LANDMARK
-        c = twoTone(surface(vCol, n), n, sunVis(vWorld, n));
-        #elif defined(HERO)
-        c = twoTone(vCol, n, 1.0) + vCol * uSunTint * 0.55 * rim(n, vWorld); // the walker catches a bright sunny rim
+        vec3 n = normalize(vN), c; float h, r;
+        #ifdef HERO
+        float sh = 1.0, ao = canopy(vWorld); vec3 b = bump(n, vWorld, 3.0, 2.2, 0.10, h, r);
+        c = vSkin > 0.5 ? skin(vCol, n, sh) : light(vCol, n, b, sh, ao) + through(vCol, n, vWorld, 1.0, 0.10);
+        c += vCol * uSunTint * 0.45 * rim(n, vWorld); // a bright sunny rim
         #else
-        c = twoTone(vCol, n, sunVis(vWorld, n));
+        float sh = sunVis(vWorld, n);
+        #ifdef LANDMARK
+        if (abs(vKind - 2.0) < 0.5) c = glassy(vCol, n, vWorld, sh);
+        else {
+          bool metal = abs(vKind - 4.0) < 0.5, rough = vKind > 0.5 && !metal; vec3 b = bump(n, vWorld, metal ? 3.0 : 0.0, metal ? 0.5 : 0.42, metal ? 0.08 : rough ? 0.17 : 0.09, h, r);
+          c = light(surface(vCol, n) * (1.0 + (rough ? 0.16 : 0.07) * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, metal ? 0.34 + 0.25 * r : 0.68 + 0.3 * r, sh) * (metal ? 0.7 : 0.16);
+        }
+        #else
+        vec3 b = bump(n, vWorld, 0.0, 0.5, 0.26, h, r); c = light(vCol * (1.0 + 0.12 * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, 0.62 + 0.35 * r, sh) * 0.5;
+        #endif
         #endif
         gl_FragColor = vec4(fog(c, vWorld), 1.0);
         #include <colorspace_fragment>

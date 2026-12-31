@@ -17,7 +17,7 @@ export function makeHeightField([x0, z0, step, nx, nz], raw, flats = []) { // fl
 }
 
 const material = (extra, defs = {}) => new THREE.ShaderMaterial({
-  uniforms: { ...U, ...extra }, defines: defs,
+  uniforms: { ...U, ...extra }, defines: { ...defs, ...(defs.OUTER ? {} : { CROWD: 1 }) },
   vertexShader: /* glsl */`
     varying vec3 vWorld, vN;
     #ifdef OUTER
@@ -51,17 +51,20 @@ const material = (extra, defs = {}) => new THREE.ShaderMaterial({
       float pave = smoothstep(-w3.r, w3.r, d.r), road = smoothstep(-w3.g, w3.g, d.g), brick = smoothstep(-w3.b, w3.b, d.b);
       vec3 p3 = mix(mix(uDirt, uPath, smoothstep(0.15, 0.5, mask.g)), uRoad, road);
       if (brick > 0.0) { vec2 b = vWorld.xz * vec2(2.0, 4.0); b.x += 0.5 * mod(floor(b.y), 2.0); float j = max(step(0.93, fract(b.x)), step(0.88, fract(b.y))) * (1.0 - smoothstep(8.0, 30.0, distance(cameraPosition, vWorld))); p3 = mix(p3, mix(uBrick, uPath * vec3(0.74, 0.68, 0.64), road) * (1.0 - 0.18 * j), brick); }
-      p3 *= 0.97 + 0.5 * (g.g - 0.33) * 0.2;
+      p3 *= 0.97 + 0.5 * (g.g - 0.33) * 0.2; float hh, rr, soil = 1.0 - pave; vec3 bn = bump(n, vWorld, soil > 0.5 ? 1.0 : 0.0, soil > 0.5 ? 0.33 : 0.55, mix(road > 0.5 ? 0.30 : 0.20, 0.42, soil), hh, rr);
       g *= 1.0 - 0.18 * (1.0 - pave) * smoothstep(-0.45, 0.0, d.r); // grass darkens right at the edge
-      vec3 c = twoTone(mix(g, p3, pave), n, sunVis(vWorld, n));
+      float sh = sunVis(vWorld, n), ao = canopy(vWorld);
+      vec3 c = light(mix(g, p3, pave) * (1.0 + mix(0.14, 0.24, soil) * (hh - 0.42) * uFine), n, bn, sh, ao) + gloss(bn, vWorld, mix(0.55, 0.72, 1.0 - road) + 0.3 * rr, sh) * 0.55 * pave;
       float w = smoothstep(0.35, 0.65, mask.r);
-      if (w > 0.0) { // river: its own colour looking down, the sky at a glancing angle, slow ripples
-        vec3 v = normalize(cameraPosition - vWorld); vec2 p = vWorld.xz;
-        float near = 1.0 - smoothstep(20.0, 220.0, distance(cameraPosition, vWorld));
-        p += 1.7 * vec2(sin(p.y * 0.21 + uTime * 0.3), sin(p.x * 0.17 - uTime * 0.2)); // bend the waves so no grid shows
-        float r = sin(p.x * 0.31 + p.y * 1.1 + uTime * 0.9) * 0.6 + sin(p.y * 0.73 - p.x * 0.47 - uTime * 0.6) * 0.4;
-        float f = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
-        c = mix(c, mix(uWater, uSkyMid, 0.15 + 0.75 * f) * (1.0 + 0.05 * r * near) * uSunTint, w);
+      if (w > 0.0) { // river: two sheets of ripples sliding over each other, a mirror of the banks and sky, sun sparkle
+        float dist = distance(cameraPosition, vWorld), calm = 1.0 / (1.0 + dist * 0.012); vec2 p = vWorld.xz;
+        vec2 r1 = texture(uDetail, vec3(p * 0.045 + vec2(0.011, 0.017) * uTime, 2.0)).xy - 0.5, r2 = texture(uDetail, vec3(p.yx * 0.13 - vec2(0.021, 0.013) * uTime, 2.0)).xy - 0.5;
+        vec2 rip = (r1 * 0.7 + r2 * 0.5) * calm; vec3 wn = normalize(vec3(rip.x * 0.55, 1.0, rip.y * 0.55)), v = normalize(cameraPosition - vWorld);
+        float f = 0.04 + 0.90 * pow(1.0 - clamp(dot(wn, v), 0.0, 1.0), 3.6); vec3 r = reflect(-v, wn); r.y = abs(r.y); vec3 s = min(textureLod(uEnv, r, 1.5).rgb, vec3(0.85));
+        if (abs(vWorld.y - uMirP.w) < 3.0) s = mirrored(uMir, uMirM, vec3(p.x, uMirP.w, p.y), rip * vec2(0.10, 0.16), s);
+        vec3 deep = uWater * (0.72 + 0.10 * (r1.x + r2.y)) * mix(uShadeMul, uSunTint, sh); deep += uWater * vec3(0.5, 1.0, 0.7) * max(rip.x + rip.y, 0.0) * 0.5 * sh; // sun carried through the crests
+        vec3 hv = normalize(v + uSunDir); float g2 = pow(max(dot(wn, hv), 0.0), 260.0);
+        c = mix(c, deep * (1.0 - f) + s * f + uSunTint * g2 * 1.6 * sh, w);
       }
       #endif
       gl_FragColor = vec4(fog(c, vWorld), 1.0);

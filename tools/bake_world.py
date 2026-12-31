@@ -369,6 +369,7 @@ for b in blds:
 _r = lambda *p: [[round(v, 1) for q in p for v in q]]
 _b = next(b for b in blds if b['id'] == 'w472430247'); _b['rings'] = _r((-93, -14.7), (-86, -14.7), (-86, -1), (-87.3, -1), (-87.3, 19), (-90, 19), (-90, 23.5), (-87.2, 23.5), (-87.2, 27.5), (-92, 27.5), (-92, 11.3), (-93, 11.3)); _b['top'] = 11.4
 blds += [{**_b, 'id': 'w472430247_l', 'top': 5.3, 'lv': 1, 'rings': _r((-98, -20), (-90, -20), (-90, -14.7), (-93, -14.7), (-93, 4.6), (-97, 4.6), (-97, -3), (-98, -3))}, {**_b, 'id': 'w472430247_t', 'top': 13.1, 'rings': _r((-104, 11.5), (-92, 11.5), (-92, 28), (-101, 28), (-101, 24.5), (-104, 24.5))}]
+own_plazas += [(Polygon([(-77.6, -32.6 - .35 * i), (-75.3, -32.6 - .35 * i), (-75.3, -31.6), (-77.6, -31.6)]), round(1.95 - .16 * i, 2)) for i in range(4)]   # steps up to Champlain's Great Hall doors
 own_plazas += [(Polygon([(-109.3, -116.9), (-99.5, -116.9), (-99.5, -107.45), (-109.3, -107.45)]), 2.47)]   # Alumni House's garden terrace
 own_plazas += [(LineString([(-151.8, -77.8), (-150.9, -75.2)]).buffer(1.2), 1.73)]   # the traffic island on West Bank Drive
 # GO bus stop at Gzowski College: the scan had joined the shelter and a parked coach into one building; keep the shelter's roof
@@ -379,7 +380,11 @@ own_plazas += [(Polygon([_bs(*p) for p in ((-6, -2.6), (7.6, -2.6), (7.6, 2.45),
 # Student Centre: the outside stair and the balcony it leads to (drawn by studentcentre.js)
 decks.append({'own': 1, 'k': 'steps', 'w': 1.6, 'p': [-75.3, 1.95, 188.2, -79.3, 4.35, 188.2, -80.7, 4.35, 188.2, -84.2, 6.75, 188.2]})
 own_plazas.append((Polygon([(-84.4, 184.7), (-84.1, 189.1), (-127.1, 214.4), (-124.4, 209.8), (-90.6, 188.6)]), 6.75))
-W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h), **({'nb': [[-106.5, 33.6, -62, 51], [-54, 30, -46, 42.5]]} if g.contains(_pt(-60, 33)) else {})} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h)} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
+decks.append({'own': 1, 'k': 'path', 'w': 5.6, 'p': [199.2, 6.72, 34.6, 209.6, 7.42, 34.2]})   # the concrete apron up to Otonabee's main doors
+# Lady Eaton: the scan's terrace, wide steps and parapets (widesteps.py) replace the map's single stair and path up from the lot
+decks = [d for d in decks if d.get('own') or not any(abs(d['p'][0] - x) < .6 and abs(d['p'][2] - z) < .6 for x, z in ((-164.5, -6.5), (-164.16, 5.34)))]
+_EB = [-185, -60, -155.5, 50]
+W = {'v': 1, 'core': [X0, Z0, STEP, *core.shape[::-1]], 'outer': [float(ox[0]), float(oz[0]), OS, len(ox), len(oz)], 'buildings': blds, 'paths': paths, 'decks': decks, 'stairs': [[*a, *b, *c, *d, y0, y1, n] for a, b, c, d, y0, y1, n in WS.FLIGHTS], 'walls': [list(w) for w in WS.WALLS], 'plazas': [{'y': h, 'own': 1, 's': 1, 'rings': flat(g, .02)} for s in WS.FLIGHTS for g, h in _step(s)] + [{'y': h, 'rings': flat(p, .2), **_nr(p, h), **({'nb': [[-106.5, 33.6, -62, 51], [-54, 30, -46, 42.5]]} if g.contains(_pt(-60, 33)) else {'nb': [_EB]} if g.contains(_pt(-165, 20)) else {})} for g, h in plazas for p in polys(g)] + [{'y': h, 'c': 1 - k, 'rings': flat(Polygon(q).buffer(0), .02), **_nr(Polygon(q), h), **({'nb': [_EB]} if _EB[0] < q[0][0] < _EB[2] and _EB[1] < q[0][1] < _EB[3] else {})} for q, h, k in WS.FLOORS] + [{'own': 1, 'y': h, 'rings': flat(g, .02)} for g, h in own_plazas], 'areas': areas, 'flats': FLATS,
      'credits': ['© OpenStreetMap contributors', 'LiDAR and elevation: Natural Resources Canada and Ontario']}
 json.dump(W, open(OUT + '/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 from collections import Counter

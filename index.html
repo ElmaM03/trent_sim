@@ -58,6 +58,15 @@
   #map button { position: absolute; right: calc(10px + var(--r)); min-width: 48px; height: 48px; padding: 0 14px; border-radius: 8px; background: var(--paper); font-weight: 600; font-size: 18px; box-shadow: inset 0 0 0 1.5px rgb(51 41 29 / .35); } #map button:hover { background: #fff8e8; }
   #map .close { top: calc(10px + var(--t)); } #map .in { bottom: calc(66px + var(--b)); font-size: 24px; } #map .out { bottom: calc(10px + var(--b)); font-size: 24px; }
 
+  #ask { position: fixed; left: 50%; bottom: calc(92px + var(--b)); transform: translateX(-50%); padding: 10px 20px 9px; border-radius: 8px; background: var(--rust); color: #fff8e8; font-weight: 600; font-size: 18px; }
+  #ask:hover { background: #8f3b22; } kbd { display: inline-block; min-width: 1.35em; margin-right: 10px; padding: 1px 5px 0; box-sizing: border-box; border-radius: 5px; background: rgb(255 248 232 / .2); font: inherit; font-weight: 700; text-align: center; }
+  .touch kbd { display: none; } .touch #ask { bottom: calc(158px + var(--b)); padding: 14px 24px 13px; }
+  #talk { position: fixed; z-index: 4; left: 50%; bottom: calc(40px + var(--b)); transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); max-height: 62vh; overflow: auto; box-sizing: border-box; padding: 18px 24px 20px; border-radius: 12px; background: var(--paper); }
+  #who { font-size: 23px; font-weight: 700; line-height: 1.15; } #says { margin: 6px 0 14px; font-size: 19px; text-wrap: pretty; }
+  #answers { display: grid; gap: 7px; } #answers button { padding: 10px 14px 9px; min-height: 44px; border-radius: 8px; background: rgb(51 41 29 / .08); text-align: left; font-size: 17px; } #answers button:hover, #answers button:focus-visible { background: rgb(169 73 44 / .18); } #answers kbd { background: rgb(51 41 29 / .12); }
+  .touch:has(#ask:not([hidden])) #hint { display: none; }
+  .talking #hint, .talking #banner, .talking #jump { display: none !important; }
+
   #jump, #stick { display: none; position: fixed; border-radius: 50%; }
   #jump { right: calc(24px + var(--r)); bottom: calc(56px + var(--b)); width: 80px; height: 80px; background: rgb(243 232 207 / .88); font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
   #stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgb(243 232 207 / .4); pointer-events: none; }
@@ -82,7 +91,9 @@
   <button id="mini" aria-label="Open the campus map"><canvas></canvas></button>
   <div id="where"></div>
   <div id="banner" role="status"><b></b><span></span></div>
-  <div id="hint"><span class="desk">Click to look around · WASD to walk · Shift to run · Space to jump · M for the map</span><span class="hand">Left thumb walks, push further to run. Right thumb looks around.</span></div>
+  <div id="hint"><span class="desk">Click to look around · WASD to walk · Shift to run · Space to jump · E to talk · M for the map</span><span class="hand">Left thumb walks, push further to run. Right thumb looks around.</span></div>
+  <button id="ask" hidden><kbd>E</kbd><span></span></button>
+  <div id="talk" role="dialog" aria-labelledby="who" hidden><div id="who"></div><p id="says" aria-live="polite"></p><div id="answers"></div></div>
   <div id="stick"><i></i></div><button id="jump">Jump</button>
 </div>
 <main id="title">

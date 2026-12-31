@@ -117,7 +117,7 @@ Code: `src/landmarks/` (`kit.js` holds shared shapes). About 140,000 triangles a
 | Athletics Centre | Outline (OSM), roof levels (LiDAR) | Copper box, glass lobby and loft, tan block walls, canopy, rowing wing, roof plant (Tom Arban photos and architects' sections, ArchDaily 117443, 2010) | North and east walls, small windows, exact mullion spacing |
 | Wenjack Theatre | Outline (OSM), roof heights and folds (LiDAR, aerial view) | Foyer roof, eaves, glass, louvred vent tower and board-marked concrete (1969 photo, taken when the foyer was new with the Chemistry Building; roof is grey metal today, not shingle) | The hall behind the foyer: walls, piers, windows, doors |
 | Otonabee College | Outlines (OSM), roof slopes, dormers, storeys (LiDAR), skylights and roof colours (aerial view) | Residences' back: red roof, block piers, low windows, red doors, ribbed dormers. Hall's east side: pale base, terrace, cedar and glass (1970s photo). Hall's low glazed west side (patio photo). Architect's words on block and cedar | Residences' three-storey west face, the Link's middle heights (trees hide it), end walls, tall block's windows |
-| Champlain College (two quads, Bell Tower, pergola, Great Hall) | Every wall step and roof level, tower slab heights, pergola line, buttress and roof-light spacing (raw LiDAR points; the map outline is about 1 m too far west) | Window stacks on pale sills, slit windows, tower ledges, pergola piers and struts, hall buttresses and folded roof | Exact window counts, quad entrances, hall's west side windows and plaza doors, link building north of the hall |
+| Champlain College (two quads, Bell Tower, pergola, Great Hall) | Every wall step and roof level, tower slab heights, pergola line, buttress and roof-light spacing (raw LiDAR points; the map outline is about 1 m too far west) | Window stacks on pale sills, slit windows, tower ledges, pergola piers and struts, hall buttresses and folded roof | Exact window counts, hall's west side windows and plaza doors, link building north of the hall |
 | Lady Eaton College (two wings, commons, covered walkways, entrance bridge) | Wing outlines, all roof heights, clerestory, skylight positions, covered walkway routes and heights, entrance ramp (raw LiDAR points; commons outline from the map) | Vertical board-marked concrete, stacked windows at the zigzags, tall slit window, dark glass under a pale fascia, slanted bridge parapets on green brackets, globe lamps | Exact window counts, east side windows, walkway pier spacing, canopy posts. **No drum-shaped lecture hall found** in the scan, aerial view, photos or college history: OPEN, ask Elma which building was meant |
 | Peter Gzowski College / Enwayaang, Nozhem theatre, Benedict Gathering Space | Both slabs, penthouse, low wings, terraces, landing, stairs, retaining walls, theatre roof slope, steel fin lines and heights (raw LiDAR points) | Yellow walls with scattered windows (courtyard sides, row by row), dark ends and trim, glass band, balconies, glass lounge, end stairs, rusting steel fins, white ribbed theatre | Road-side windows, low wing fronts, theatre doors (not found, left out), glass behind the terraces |
 | Science Complex | Block plan, roof levels, flue towers, sloped white 1992 roof (raw LiDAR points, aerial view); brick plaza (aerial view) | Plaza doors, steps and hood, stacked corner windows, stair and flue tower, upright board marks (one recent photo, three from 1968-69) | North and east windows, glass stair hall, glazed end of the 1992 part, service yard details |
@@ -212,3 +212,38 @@ Every building and area on the list was compared with Google Street View from th
 - **Doors** (`bata.js`): the plaza corner, the walkway's south end, and the south-west entrance with steps and a ramp. The campus store front is in `court.js`.
 - **Guessed:** door sizes, the ramp's length, the closed room under the landing, the store's side walls, the colours of the plaques.
 - **Known:** one mapped path stops at (-75.1, 74) because the map line runs through a real column; you walk round it.
+
+## Champlain's passages and Lady Eaton's terrace and doors (December 27, 2026)
+- **Sources (looked at only):** ClassFind's photos, placed by the order they appear in each room's directions; Google Street View of Lady Eaton's plaza (July 2011); the aerial view; the 2025 scan for heights and gaps.
+- **Position fix:** Champlain's south college and low wing stood 1 m too far south. Sliding the model over the scan gave the best fit at 1 m north (the north college already fitted).
+- **Champlain passages** (`NORTH_CUTS`, `SOUTH_CUTS` in `champlain.js`; `blocks(rects, cuts)` opens the collision outline): I/J alley under the tower to the walled court; K/L, a dead end with a door; the lawn path to the north quad; the south-east corner to the south quad. Ceiling 3.75.
+- **Champlain doors:** in each passage, the Great Hall's double doors on four steps, raised beds by the south quad's west door.
+- **Lady Eaton** (`widesteps.py`, `eaton.js`): brick terrace at 4.93 and 5.37 above the parking lot, stair from the lot, five wide steps to the entrance plaza (6.29), concrete parapets, planters, main entrance doors, a door at each covered walk, brick under the walks, slabs across the quad.
+- **Guessed:** the inside route of the lawn and south-east passages (both ends are known), door sizes, sign panels (left blank), planter outlines, exact slab positions, which wall edge holds each wing door.
+- **Not added:** the entrance to seminar room M2 (ClassFind's champlain14; place not found), the small canopied door by the stairs beside the Great Hall, the short ramp beside Lady Eaton's wide steps.
+
+## Otonabee's entrances, north plaza and paths (December 27, 2026)
+- **Sources (looked at only):** ClassFind's photos, Google Street View (July 2011), the aerial view for edges, the 2025 scan for heights.
+- **Position fix:** the hall's south wing and the block beside it stood 1 m too far south (map outline); moved to the scan's wall line. One Science Complex corner by the landing moved back 2 m.
+- **West:** main doors, sloping concrete apron (6.7 to 7.4), curved cedar planter, stepped planters, smaller door at the garden walk.
+- **North:** glazed entrance in the link beside Wenjack (`wenjack.js`), brick plaza, sloping concrete vent, steps and a door at the Science Complex, gable windows. The map's grass circle was wrong: it is one paved lot with six accessible stalls and striped areas. Science sidewalk moved up to 5 m onto its real line.
+- **South:** gable windows, glass bay with a door, bicycle racks, retaining wall, two steps and the wing's blue door, walled stairwell (closed off).
+- **Residences:** two walks from the sidewalk, brick patio at the entrance, asphalt path along the south row, walls round the sunken court.
+- **Guessed:** door sizes, the door in the south glass bay, the Science landing's door, plant positions, which way the accessible symbols face, the sign (left blank).
+- **Not added:** the fenced yard by the residences in Street View 2011 (not sure it is still there), the stairwell's steps and roof.
+- **Tests:** 18 of 18 routes both ways, walking and running; every mapped path near the college; 280 mapped paths across campus finish, 7 stop, none near Otonabee. No spot drops you under the ground. 7 to 10 ms per frame on the laptop, 3 to 4 ms at phone size.
+
+## Finer look and students (December 30, 2026)
+
+**Asked for:** procedural noise, normal and roughness maps, ambient occlusion, HDRI sky, soft shadows, planar reflections, subsurface scattering, particles, volumetric light, sprint motion blur, and students to talk to. The cel-shaded split between sun and shade stays; the new detail sits on top of it.
+
+- **Surface detail** (`surface.js`): four seamless noise tiles made on the graphics card at start-up (grain, soil, ripples, fibres), each holding a normal map, height and roughness. No image files.
+- **Occlusion:** a campus-wide map drawn from the scanned trees and building outlines darkens ground under crowns and beside walls. Computers also get screen-space occlusion in corners.
+- **Sky light** (`sky.js`): the game's own painted sky rendered as an HDR light probe. It is not a photographed HDRI. It tints the shade and feeds reflections.
+- **Shadows** (`look.js`, `shadow.js`): soft with distance; the blur is wider than real life, on purpose. Grass and phones use a simpler version. People's shadows are worked out from their shape.
+- **Reflections** (`reflect.js`): true mirrors for the nearest stretch of water and the nearest large wall of glass; everything else reflects the sky probe. Phones mirror water only.
+- **Light through leaves, grass and skin:** approximations, not full subsurface scattering.
+- **After the scene** (`post.js`): occlusion, sunbeams marched through the shadow map, sprint blur (your character stays sharp; off when the system asks for reduced motion).
+- **Particles** (`particles.js`): falling leaves only where trees were scanned, dust in sunbeams, leaves kicked up when sprinting.
+- **Students** (`crowd.js`, `students.js`, `talk.js`): 30 walkers on the mapped paths near you (12 on phones) and 11 who stand and talk. All names and lines are invented; edit them in `students.js`.
+- **Speed:** about 12 to 17 ms per frame at 1280 x 847 on a laptop in Low Power Mode (the old look: 4 to 10 ms), 7 to 8 ms at phone size. If frames run slow the game lowers sharpness, then effects, and puts them back if that does not help.

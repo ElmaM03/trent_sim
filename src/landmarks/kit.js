@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+export const PANES = []; // every wall of glass, so reflect.js can turn the nearest one into a real mirror
 export const PLAIN = 0, RUBBLE = 1, GLASS = 2, BOARD = 3, RIB = 4, PLANK = 5; // surface kinds, drawn by the LANDMARK part of look.js
 
 export class Kit {
@@ -50,7 +51,7 @@ export class Kit {
   }
   // glass with thin mullions every `bay` metres and optional transoms (heights), standing `push` proud of a-b
   glazing(a, b, y0, y1, { glass = '#46606c', frame = '#3b3d40', bay = 1.6, bars = [], push = 0, w = .09 } = {}) {
-    this.wall(a, b, y0, y1, glass, GLASS, push);
+    this.wall(a, b, y0, y1, glass, GLASS, push); PANES.push({ a, b, y0, y1, push });
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / bay)), at = u => [a[0] + (b[0] - a[0]) * u / L, a[1] + (b[1] - a[1]) * u / L];
     for (let i = 0; i <= n; i++) { const u = Math.min(L - w / 2, Math.max(w / 2, L * i / n)); this.wall(at(u - w / 2), at(u + w / 2), y0, y1, frame, PLAIN, push + .05); }
     for (const y of [y0 + w / 2, ...bars, y1 - w / 2]) this.wall(a, b, y - w / 2, y + w / 2, frame, PLAIN, push + .06);

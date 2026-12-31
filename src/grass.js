@@ -15,8 +15,10 @@ export function buildGrass(field, ground, small) {
     uRect: { value: new THREE.Vector4(field.x0, field.z0, field.W, field.D) }, uGrid: { value: new THREE.Vector4(field.x0, field.z0, field.step, S) } };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...u },
     vertexShader: /* glsl */`
-      attribute vec4 aO; uniform vec2 uCam; uniform float uTime; uniform vec4 uRect, uGrid; uniform highp sampler2D uH; uniform sampler2D uMap, uMask, uPave; uniform vec3 uMan;
-      varying vec3 vCol, vWorld, vBase;
+      attribute vec4 aO; uniform vec2 uCam; uniform float uTime; uniform vec4 uRect, uGrid; uniform highp sampler2D uH; uniform sampler2D uMap, uMask, uPave;
+      varying vec3 vCol, vWorld; varying vec3 vLight;
+      #define QUICK
+      ${LIGHT}
       float ground(vec2 p) { vec2 f = (p - uGrid.xy) / uGrid.z; ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); // same triangles as terrain.js
         float a = texelFetch(uH, i, 0).r, b = texelFetch(uH, i + ivec2(1, 0), 0).r, c = texelFetch(uH, i + ivec2(0, 1), 0).r, d = texelFetch(uH, i + ivec2(1, 1), 0).r;
         return u.x + u.y <= 1.0 ? a + (b - a) * u.x + (c - a) * u.y : d + (c - d) * (1.0 - u.x) + (b - d) * (1.0 - u.y); }
@@ -29,15 +31,15 @@ export function buildGrass(field, ground, small) {
         float t = position.y, gust = 0.6 + 0.4 * sin(dot(p, vec2(0.05, 0.035)) - uTime * 0.9), w = sin(dot(p, vec2(0.55, 0.4)) - uTime * 2.1 + aO.z * 2.0) * gust;
         v.xz += vec2(0.8, 0.45) * w * h * 0.32 * t;
         vec2 e = p - uMan.xz; float near = 1.0 - smoothstep(0.25, 0.85, length(e)); v.xz += normalize(e + 1e-4) * near * h * 0.7 * t; v.y *= 1.0 - 0.55 * near; // parts around your legs
-        vBase = vec3(p.x, ground(p), p.y); vWorld = vBase + v;
+        vec3 root = vec3(p.x, ground(p), p.y); vWorld = root + v; vLight = vec3(sunVis(root, vec3(0.0, 1.0, 0.0)), canopy(root) * mix(0.80, 1.06, t), t); // shade is worked out once per blade; roots sit darker than tips
         vec3 c = textureLod(uMap, uv, 1.0).rgb; vCol = c * mix(0.97, 1.26 + 0.16 * (aO.z - 0.5) + 0.10 * max(w, 0.0), t);
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      varying vec3 vCol, vWorld, vBase;
-      void main() { gl_FragColor = vec4(fog(twoTone(vCol, vec3(0.0, 1.0, 0.0), sunVis(vBase, vec3(0.0, 1.0, 0.0))), vWorld), 1.0);
+      varying vec3 vCol, vWorld, vLight;
+      void main() { vec3 up = vec3(0.0, 1.0, 0.0); gl_FragColor = vec4(fog(light(vCol, up, up, vLight.x, vLight.y) + through(vCol, up, vWorld, vLight.x, 0.75 * vLight.z), vWorld), 1.0);
         #include <colorspace_fragment>
       }` }));
   mesh.frustumCulled = false;
-  return { mesh, update(p, t) { u.uCam.value.set(p.x, p.z); u.uTime.value = t; } };
+  return { mesh, height: u.uH, grid: u.uGrid, update(p, t) { u.uCam.value.set(p.x, p.z); u.uTime.value = t; } };
 }

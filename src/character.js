@@ -6,7 +6,7 @@ const C = { skin: '#e3b08c', sweater: '#d9a441', scarf: '#2f6b4a', jeans: '#3f55
 
 export function createCharacter() {
   const mat = solidMaterial({ HERO: 1 }), rig = new THREE.Group();
-  const P = (g, c) => { g = g.index ? g.toNonIndexed() : g; return paint(g, c).deleteAttribute('uv'); };
+  const P = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.setAttribute('aSkin', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(c === C.skin ? 1 : 0), 1)); return paint(g, c).deleteAttribute('uv'); };
   const mesh = parts => new THREE.Mesh(mergeGeometries(parts), mat);
   const cap = (r, h, x, y, z) => new THREE.CapsuleGeometry(r, h, 5, 14).translate(x, y, z), ball = (r, x, y, z, sy = 1) => new THREE.SphereGeometry(r, 18, 14).scale(1, sy, 1).translate(x, y, z);
   // faces -z

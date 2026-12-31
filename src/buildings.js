@@ -189,7 +189,7 @@ function buildingMaterial() {
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec3 uTrim, uBase, uGlass, uSkyMid;
+      uniform vec3 uTrim, uBase, uGlass, uSkyMid; float gl = 0.0;
       varying vec3 vWorld, vN, vCol; varying vec4 vFac, vStyle;
       void main() {
         vec3 n = normalize(vN), col = vCol;
@@ -207,13 +207,15 @@ function buildingMaterial() {
             vec2 q = abs(vec2(cx, fy - fh * 0.3 - wh * 0.5)) - vec2(ww, wh) * 0.5;
             float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, v) * step(v, top - 0.9);
             float glass = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.1)) * on - glass;
-            vec3 g = mix(uGlass, uSkyMid, 0.3 * pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0));
+            vec3 g = uGlass; gl = glass * detail;
             vec3 near = mix(mix(col, uTrim, frame), g, glass);
             vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8);  // the average a distant facade reads as
             col = mix(far, near, detail);
           }
         }
-        gl_FragColor = vec4(fog(twoTone(col, n, sunVis(vWorld, n)), vWorld), 1.0);
+        if (!gl_FrontFacing) n = -n; float h, r, sh = sunVis(vWorld, n); vec3 b = bump(n, vWorld, 0.0, 0.42, 0.2, h, r);
+        vec3 c = light(col * (1.0 + 0.10 * (h - 0.4) * uFine), n, b, sh, 1.0) + gloss(b, vWorld, 0.68 + 0.3 * r, sh) * 0.4; if (gl > 0.0) c = mix(c, glassy(uGlass, n, vWorld, sh), gl);
+        gl_FragColor = vec4(fog(c, vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
   });

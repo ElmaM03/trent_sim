@@ -53,6 +53,7 @@ function physics(K, solids) {
 }
 
 export function buildScience({ building, material }) {
+  building.rings = building.rings.map(r => r.map(q => Math.hypot(q[0] - 187.1, q[1] + 60.8) < .4 ? [185.2, -61.1] : q)); // the 2025 scan has this corner 2 m further back, behind the landing
   const K = new Kit(), p = building.rings[0].map(q => [...q]), up = [0, 1, 0], solids = [];
   const FL = [[2.7, 4.9], [6.4, 8.7], [10, 12.4]];
   // the main body, two and three storeys on the slope, cut back behind the glass stair hall and the plaza doors
@@ -103,6 +104,7 @@ export function buildScience({ building, material }) {
   s.forEach((a, i) => { const b = s[(i + 1) % s.length], q = [a[0], a[2]], r = [b[0], b[2]], n = Kit.out(r, q), y = i < 3 ? 14.05 : 14; if (i > 3) return; K.quad(V(q, y), V(r, y), b, a, n, i === 2 ? GLAZE : SHED, i === 2 ? GLASS : PLAIN); K.beam([a[0], a[1] - .08, a[2]], [b[0], b[1] - .08, b[2]], .5, .3, FRAME); });
   const S2 = [178.3, -62.4], S1 = [155.6, -55.8]; for (let i = 0; i <= 14; i++) { const c = along(S1, S2, len(S1, S2) * i / 14); K.beam(V(c, 14), V(c, 15.85), .12, .16, SHED); }
   physics(K, solids);
+  leaves(K, along([185.1, -60.3], [186.1, -57.8], .4), along([185.1, -60.3], [186.1, -57.8], 2.3), 6.48, 2.2); // the door at the head of the steps by Otonabee's north entrance
   K.prism([[178.4, -69], [180.7, -69.3], [185.7, -58.1], [179.1, -56.2]], 14, 15.9, SHED, '#f1efe8', RIB);
   block(K, [[178.5, -75.5], [183.6, -76.8], [184.6, -70.2], [183, -69.6], [178.6, -73]], LAB, 16.45, { joints: [] });
 
